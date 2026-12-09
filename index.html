@@ -15,21 +15,18 @@
 <div class="section-head"><div><h2>مواقيت الصلاة</h2><p>تُحسب وفق موقعك الجغرافي</p></div><button id="refresh" class="ghost">تحديث ↻</button></div>
 <div class="next-card"><span>الصلاة القادمة</span><strong id="nextName">—</strong><div id="countdown">—</div><small id="nextTime">—</small></div>
 <div id="prayerList" class="prayer-list"><div class="loading">جارٍ تحميل المواقيت…</div></div>
-<div class="settings">
-<h3>إعدادات الموقع والحساب</h3>
-<label>المدينة (عند تعذر تحديد الموقع)</label><div class="city-row"><input id="cityInput" placeholder="مثال: وارسو، بولندا"><button id="cityBtn">اعتماد</button></div>
-<label>طريقة حساب المواقيت</label><select id="method"><option value="3">رابطة العالم الإسلامي</option><option value="4">أم القرى – مكة</option><option value="5">الهيئة المصرية العامة للمساحة</option><option value="1">جامعة العلوم الإسلامية – كراتشي</option><option value="2">الجمعية الإسلامية لأمريكا الشمالية</option><option value="13">ديانت – تركيا</option></select>
-<label>حساب صلاة العصر</label><select id="asr"><option value="0">الشافعي / المالكي / الحنبلي</option><option value="1">الحنفي</option></select>
-<p class="hint">يختلف وقت الصلاة باختلاف الموقع وطريقة الحساب والمذهب في العصر. راجع الإعدادات المعتمدة لدى مسجدك المحلي.</p>
-</div>
+<div class="settings"><h3>إعدادات الموقع والحساب</h3><label>المدينة (عند تعذر تحديد الموقع)</label><div class="city-row"><input id="cityInput" placeholder="مثال: وارسو، بولندا"><button id="cityBtn">اعتماد</button></div><label>طريقة حساب المواقيت</label><select id="method"><option value="3">رابطة العالم الإسلامي</option><option value="4">أم القرى – مكة</option><option value="5">الهيئة المصرية العامة للمساحة</option><option value="1">جامعة العلوم الإسلامية – كراتشي</option><option value="2">الجمعية الإسلامية لأمريكا الشمالية</option><option value="13">ديانت – تركيا</option></select><label>حساب صلاة العصر</label><select id="asr"><option value="0">الشافعي / المالكي / الحنبلي</option><option value="1">الحنفي</option></select><p class="hint">يختلف وقت الصلاة باختلاف الموقع وطريقة الحساب والمذهب في العصر. راجع الإعدادات المعتمدة لدى مسجدك المحلي.</p></div>
 </section>
-<section id="tasbih" class="panel">
-<div class="section-head"><div><h2>السبحة الإلكترونية</h2><p>اضغط على الدائرة لإضافة تسبيحة</p></div><button id="resetTasbih" class="ghost">تصفير</button></div>
-<div class="tasbih-wrap"><div class="counter-ring"><div class="counter" id="counter">0</div><small>التسبيحات</small></div><button id="bead" aria-label="إضافة تسبيحة" class="bead">سَبِّحْ</button><div class="preset"><button data-phrase="سبحان الله">سبحان الله</button><button data-phrase="الحمد لله">الحمد لله</button><button data-phrase="الله أكبر">الله أكبر</button><button data-phrase="أستغفر الله">أستغفر الله</button></div><p id="phrase" class="phrase">سبحان الله</p><p class="hint">يُحفظ العدد على هذا الجهاز تلقائياً.</p></div>
-</section>
+<section id="tasbih" class="panel"><div class="section-head"><div><h2>السبحة الإلكترونية</h2><p>اضغط على الدائرة لإضافة تسبيحة</p></div><button id="resetTasbih" class="ghost">تصفير</button></div><div class="tasbih-wrap"><div class="counter-ring"><div class="counter" id="counter">0</div><small>التسبيحات</small></div><button id="bead" aria-label="إضافة تسبيحة" class="bead">سَبِّحْ</button><div class="preset"><button data-phrase="سبحان الله">سبحان الله</button><button data-phrase="الحمد لله">الحمد لله</button><button data-phrase="الله أكبر">الله أكبر</button><button data-phrase="أستغفر الله">أستغفر الله</button></div><p id="phrase" class="phrase">سبحان الله</p><p class="hint">يُحفظ العدد على هذا الجهاز تلقائياً.</p></div></section>
 <section id="adhkar" class="panel">
-<div class="section-head"><div><h2>الأذكار</h2><p>أذكار الصباح والمساء وبعد الصلاة</p></div></div>
+<div class="section-head"><div><h2>الأذكار</h2><p>عداد مدمج لكل ذكر وحفظ تلقائي للإنجاز</p></div></div>
+<div class="reminder-box"><h3>تذكير أذكار الصباح والمساء</h3><p class="hint">اختر وقت التذكير واسمح بالإشعارات. يلزم بقاء التطبيق مفتوحاً حتى يحين الموعد في هذه النسخة.</p>
+<div class="reminder-row"><label><input type="checkbox" id="morningReminderEnabled"> تذكير الصباح</label><input type="time" id="morningReminderTime"></div>
+<div class="reminder-row"><label><input type="checkbox" id="eveningReminderEnabled"> تذكير المساء</label><input type="time" id="eveningReminderTime"></div>
+<button id="enableNotifications" class="notify-btn">تفعيل إشعارات التذكير</button><small id="notificationStatus" class="hint">الإشعارات تحتاج موافقتك.</small>
+</div>
 <div class="adhkar-tabs"><button class="active" data-kind="morning">أذكار الصباح</button><button data-kind="evening">أذكار المساء</button><button data-kind="prayer">بعد الصلاة</button></div>
+<div class="session-row" id="prayerSessionWrap"><label for="prayerSession">جلسة الصلاة:</label><select id="prayerSession"><option value="Fajr">الفجر</option><option value="Dhuhr">الظهر</option><option value="Asr">العصر</option><option value="Maghrib">المغرب</option><option value="Isha">العشاء</option></select></div>
 <div id="adhkarList" class="adhkar-list"></div>
 </section>
 </main>
