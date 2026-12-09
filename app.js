@@ -156,68 +156,213 @@ renderAdhkar();
 // ===== Quran text with verse-by-verse synchronized playback (Yasser Al-Dosari) =====
 const syncSurahSelect=$("#syncSurah"),syncPlayer=$("#syncPlayer"),quranVerses=$("#quranVerses");
 let syncVerses=[],syncIndex=0,syncBusy=false,syncLoaded=false;
+let syncLoadToken=0,syncPlaybackToken=0,syncAbortController=null;
+
+function setSurahOptions(items){
+ const fragment=document.createDocumentFragment();
+ items.forEach(item=>{
+  const option=document.createElement("option");
+  option.value=String(item.number);
+  option.textContent=item.name;
+  fragment.appendChild(option);
+ });
+ syncSurahSelect.replaceChildren(fragment);
+}
+function getCachedSurahNames(){
+ try{
+  const cached=JSON.parse(localStorage.getItem("noor-quran-surah-list")||"null");
+  return Array.isArray(cached)&&cached.length?cached:null;
+ }catch{return null}
+}
+function getCachedSurah(number){
+ try{
+  const cached=JSON.parse(localStorage.getItem("noor-quran-surah-"+number)||"null");
+  return Array.isArray(cached)&&cached.length?cached:null;
+ }catch{return null}
+}
 async function loadSyncSurah(number){
+ const loadToken=++syncLoadToken;
+ syncPlaybackToken++;
+ if(syncAbortController){syncAbortController.abort();syncAbortController=null}
+ syncBusy=false;
+ syncLoaded=false;
+ syncVerses=[];
+ syncIndex=0;
+ syncPlayer.pause();
+ syncPlayer.removeAttribute("src");
+ syncPlayer.load();
+ quranVerses.replaceChildren();
+ $("#syncPlay").disabled=false;
  $("#syncStatus").textContent="جارٍ تحميل نص السورة…";
  try{
   if(syncSurahSelect.options.length<=1){
-   const cachedNames=JSON.parse(localStorage.getItem("noor-quran-surah-list")||"null");
-   if(cachedNames?.length){syncSurahSelect.innerHTML=cachedNames.map(s=>'<option value="'+s.number+'">'+s.name+'</option>').join("");}
+   const cachedNames=getCachedSurahNames();
+   if(cachedNames)setSurahOptions(cachedNames);
    else{
     const metaResponse=await fetch("https://api.alquran.cloud/v1/meta");
-    if(metaResponse.ok){const meta=await metaResponse.json();const refs=meta.data?.surahs?.references||[];if(refs.length){localStorage.setItem("noor-quran-surah-list",JSON.stringify(refs.map(s=>({number:s.number,name:s.name}))));syncSurahSelect.innerHTML=refs.map(s=>'<option value="'+s.number+'">'+s.name+'</option>').join("");}}
+    if(metaResponse.ok){
+     const meta=await metaResponse.json();
+     const refs=meta.data?.surahs?.references||[];
+     if(refs.length){
+      const names=refs.map(s=>({number:s.number,name:s.name}));
+      try{localStorage.setItem("noor-quran-surah-list",JSON.stringify(names))}catch{}
+      setSurahOptions(names);
+     }
+    }
    }
+   if(loadToken!==syncLoadToken)return;
    syncSurahSelect.value=String(number);
   }
- }catch{}
- try{
   let ayahs=null;
   try{
-   const response=await fetch("https://api.alquran.cloud/v1/surah/"+number);
-   if(response.ok){const payload=await response.json();if(payload.code===200&&payload.data?.ayahs){ayahs=payload.data.ayahs;try{localStorage.setItem("noor-quran-surah-"+number,JSON.stringify(ayahs))}catch{}}}
+   const response=await fetch("https://api.alquran.cloud/v1/surah/"+encodeURIComponent(number));
+   if(response.ok){
+    const payload=await response.json();
+    if(payload.code===200&&Array.isArray(payload.data?.ayahs)){
+     ayahs=payload.data.ayahs;
+     try{localStorage.setItem("noor-quran-surah-"+number,JSON.stringify(ayahs))}catch{}
+    }
+   }
   }catch{}
-  if(!ayahs){ayahs=JSON.parse(localStorage.getItem("noor-quran-surah-"+number)||"null");if(!ayahs?.length)throw Error("نص السورة غير متاح حالياً. اتصل بالإنترنت لتحميله أول مرة.");}
+  if(loadToken!==syncLoadToken)return;
+  if(!ayahs)ayahs=getCachedSurah(number);
+  if(!ayahs?.length)throw Error("نص السورة غير متاح حالياً. اتصل بالإنترنت لتحميله أول مرة.");
   syncVerses=ayahs.map(a=>({number:a.numberInSurah,text:a.text}));
-  syncIndex=0;
-  quranVerses.innerHTML=syncVerses.map((v,i)=>'<button type="button" class="quran-verse" data-verse="'+i+'"><span>'+v.text+'</span><small>﴿'+v.number+'﴾</small></button>').join("");
-  quranVerses.querySelectorAll(".quran-verse").forEach(b=>b.addEventListener("click",()=>{syncIndex=Number(b.dataset.verse);playSyncVerse()}));
-  syncLoaded=true;highlightSyncVerse();
+  const fragment=document.createDocumentFragment();
+  syncVerses.forEach((verse,index)=>{
+   const button=document.createElement("button");
+   button.type="button";
+   button.className="quran-verse";
+   button.dataset.verse=String(index);
+   const text=document.createElement("span");
+   text.textContent=verse.text;
+   const numberLabel=document.createElement("small");
+   numberLabel.textContent="﴿"+verse.number+"﴾";
+   button.append(text,numberLabel);
+   button.addEventListener("click",()=>{
+    syncIndex=index;
+    playSyncVerse();
+   });
+   fragment.appendChild(button);
+  });
+  quranVerses.replaceChildren(fragment);
+  syncLoaded=true;
+  highlightSyncVerse();
   $("#syncStatus").textContent="تم تحميل "+syncVerses.length+" آية. حُفظ النص على جهازك ويمكن عرضه دون اتصال.";
- }catch(e){syncLoaded=false;$("#syncStatus").textContent=(e.message||"تعذر تحميل السورة")+"؛ تحقق من الاتصال."}
+ }catch(error){
+  if(loadToken!==syncLoadToken)return;
+  syncLoaded=false;
+  $("#syncStatus").textContent=(error.message||"تعذر تحميل السورة")+"؛ تحقق من الاتصال.";
+ }
 }
 function highlightSyncVerse(){
- quranVerses.querySelectorAll(".quran-verse").forEach((b,i)=>b.classList.toggle("current",i===syncIndex));
- const active=quranVerses.querySelector(".quran-verse.current");if(active)active.scrollIntoView({block:"nearest",behavior:"smooth"});
+ quranVerses.querySelectorAll(".quran-verse").forEach((button,index)=>{
+  button.classList.toggle("current",index===syncIndex);
+  if(index===syncIndex)button.setAttribute("aria-current","true");
+  else button.removeAttribute("aria-current");
+ });
+ const active=quranVerses.querySelector(".quran-verse.current");
+ if(active)active.scrollIntoView({block:"nearest",behavior:"smooth"});
 }
 async function playSyncVerse(){
- if(syncBusy||!syncVerses.length)return;
- syncBusy=true;$("#syncPlay").disabled=true;
+ if(!syncVerses.length)return;
+ if(syncAbortController)syncAbortController.abort();
+ const controller=new AbortController();
+ syncAbortController=controller;
+ const playbackToken=++syncPlaybackToken;
+ syncBusy=true;
+ syncPlayer.pause();
+ syncPlayer.removeAttribute("src");
+ syncPlayer.load();
+ $("#syncPlay").disabled=true;
+ const verse=syncVerses[syncIndex];
  try{
-  const surah=Number(syncSurahSelect.value),ayah=syncVerses[syncIndex];
-  $("#syncStatus").textContent="جارٍ تجهيز الآية "+ayah.number+"…";
-  const response=await fetch("https://quranapi.pages.dev/api/audio/"+surah+"/"+ayah.number+".json");
+  const surah=Number(syncSurahSelect.value);
+  $("#syncStatus").textContent="جارٍ تجهيز الآية "+verse.number+"…";
+  const response=await fetch("https://quranapi.pages.dev/api/audio/"+surah+"/"+verse.number+".json",{signal:controller.signal});
   if(!response.ok)throw Error("تعذر جلب تسجيل الآية");
-  const data=await response.json(),record=data["4"];
-  if(!record?.url&&!record?.originalUrl)throw Error("تسجيل ياسر الدوسري غير متاح لهذه الآية");
-  syncPlayer.src=record.url||record.originalUrl;syncPlayer.load();
-  highlightSyncVerse();await syncPlayer.play();
-  $("#syncStatus").textContent="ياسر الدوسري — الآية "+ayah.number+" من "+syncVerses.length;
- }catch(e){$("#syncStatus").textContent=e.message||"تعذر تشغيل الآية"}
- finally{syncBusy=false;$("#syncPlay").disabled=false}
+  const data=await response.json();
+  if(playbackToken!==syncPlaybackToken||controller.signal.aborted)return;
+  const record=data["4"];
+  if(!record||record.reciter!=="Yasser Al Dosari"||(!record.url&&!record.originalUrl)){
+   throw Error("تسجيل ياسر الدوسري غير متاح لهذه الآية");
+  }
+  const audioUrl=record.url||record.originalUrl;
+  if(!/^https:\/\//i.test(audioUrl))throw Error("رابط التسجيل غير صالح");
+  syncPlayer.src=audioUrl;
+  syncPlayer.load();
+  highlightSyncVerse();
+  await syncPlayer.play();
+  if(playbackToken!==syncPlaybackToken)return;
+  $("#syncStatus").textContent="ياسر الدوسري — الآية "+verse.number+" من "+syncVerses.length;
+ }catch(error){
+  if(error.name==="AbortError"||playbackToken!==syncPlaybackToken)return;
+  $("#syncStatus").textContent=error.message||"تعذر تشغيل الآية";
+ }finally{
+  if(playbackToken===syncPlaybackToken){
+   syncBusy=false;
+   syncAbortController=null;
+   $("#syncPlay").disabled=false;
+  }
+ }
 }
-syncSurahSelect.onchange=()=>{syncPlayer.pause();syncPlayer.removeAttribute("src");loadSyncSurah(syncSurahSelect.value)};
+syncSurahSelect.onchange=()=>{
+ syncPlayer.pause();
+ loadSyncSurah(syncSurahSelect.value);
+};
 $("#syncPlay").onclick=async()=>{
- if(!syncLoaded){await loadSyncSurah(syncSurahSelect.value);if(!syncLoaded)return;syncIndex=0;await playSyncVerse();return}
- if(!syncPlayer.paused){syncPlayer.pause();$("#syncPlay").textContent="استئناف التلاوة";$("#syncStatus").textContent="أوقفت التلاوة مؤقتاً عند الآية "+syncVerses[syncIndex].number;return}
- if(syncPlayer.src){try{await syncPlayer.play();$("#syncPlay").textContent="إيقاف مؤقت";return}catch{}}
+ if(syncBusy)return;
+ if(!syncLoaded){
+  await loadSyncSurah(syncSurahSelect.value);
+  if(!syncLoaded)return;
+  syncIndex=0;
+  await playSyncVerse();
+  return;
+ }
+ if(!syncPlayer.paused){
+  syncPlayer.pause();
+  $("#syncStatus").textContent="أوقفت التلاوة مؤقتاً عند الآية "+syncVerses[syncIndex].number;
+  return;
+ }
+ if(syncPlayer.currentSrc||syncPlayer.src){
+  try{
+   await syncPlayer.play();
+   $("#syncPlay").textContent="إيقاف مؤقت";
+   return;
+  }catch{}
+ }
  await playSyncVerse();
 };
 syncPlayer.addEventListener("play",()=>{$("#syncPlay").textContent="إيقاف مؤقت"});
 syncPlayer.addEventListener("pause",()=>{$("#syncPlay").textContent="استئناف التلاوة"});
-syncPlayer.addEventListener("error",()=>{$("#syncStatus").textContent="تعذر تحميل صوت الآية. تحقق من الاتصال ثم أعد المحاولة."});
-$("#syncPrev").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.max(0,syncIndex-1);playSyncVerse()};
-$("#syncNext").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.min(syncVerses.length-1,syncIndex+1);playSyncVerse()};
-syncPlayer.addEventListener("loadedmetadata",()=>{if(Number.isFinite(syncPlayer.duration)&&syncPlayer.duration>0)$("#syncStatus").textContent="ياسر الدوسري — الآية "+syncVerses[syncIndex].number+" • "+Math.round(syncPlayer.duration)+" ثانية"});
-syncPlayer.addEventListener("ended",()=>{if(syncIndex<syncVerses.length-1){syncIndex++;playSyncVerse()}else $("#syncStatus").textContent="اكتملت السورة، تقبّل الله منك."});
+syncPlayer.addEventListener("error",()=>{
+ if(syncVerses.length)$("#syncStatus").textContent="تعذر تحميل صوت الآية. تحقق من الاتصال ثم أعد المحاولة.";
+});
+$("#syncPrev").onclick=()=>{
+ if(!syncLoaded)return;
+ if(syncIndex===0){$("#syncStatus").textContent="أنت عند الآية الأولى.";return}
+ syncIndex--;
+ playSyncVerse();
+};
+$("#syncNext").onclick=()=>{
+ if(!syncLoaded)return;
+ if(syncIndex>=syncVerses.length-1){$("#syncStatus").textContent="أنت عند الآية الأخيرة.";return}
+ syncIndex++;
+ playSyncVerse();
+};
+syncPlayer.addEventListener("loadedmetadata",()=>{
+ if(Number.isFinite(syncPlayer.duration)&&syncPlayer.duration>0&&syncVerses[syncIndex]){
+  $("#syncStatus").textContent="ياسر الدوسري — الآية "+syncVerses[syncIndex].number+" • "+Math.round(syncPlayer.duration)+" ثانية";
+ }
+});
+syncPlayer.addEventListener("ended",()=>{
+ if(syncIndex<syncVerses.length-1){
+  syncIndex++;
+  playSyncVerse();
+ }else $("#syncStatus").textContent="اكتملت السورة، تقبّل الله منك.";
+});
 // Synthetic speech is intentionally disabled; real adhkar recordings are not yet integrated.
 const syncTab=document.querySelector('[data-tab="audio"]');
-if(syncTab)syncTab.addEventListener("click",()=>{if(!syncLoaded)loadSyncSurah(syncSurahSelect.value)});
+if(syncTab)syncTab.addEventListener("click",()=>{
+ if(!syncLoaded&&!syncBusy)loadSyncSurah(syncSurahSelect.value);
+});
