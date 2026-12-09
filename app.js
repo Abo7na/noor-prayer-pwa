@@ -60,13 +60,30 @@ let prayerSession="Fajr";
 const sessionSelect=$("#prayerSession");
 if(sessionSelect)sessionSelect.onchange=()=>{prayerSession=sessionSelect.value;renderAdhkar()};
 function adhkarSessionKey(){return "noor-adhkar-progress-"+dateKey()+"-"+currentKind+(currentKind==="prayer"?"-"+prayerSession:"")}
-function getProgress(){return JSON.parse(localStorage.getItem(adhkarSessionKey())||"{}")}
+function getProgress(){
+ const raw=JSON.parse(localStorage.getItem(adhkarSessionKey())||"{}");
+ // Migrate counts saved by the previous version without losing progress.
+ return raw&&raw.counts&&raw.done?raw:{counts:raw||{},done:{}};
+}
 function setProgress(p){localStorage.setItem(adhkarSessionKey(),JSON.stringify(p))}
 function renderAdhkar(){
  const arr=adhkar[currentKind],progress=getProgress();
- $("#adhkarList").innerHTML=arr.map((x,i)=>{const target=x[3]||1,n=Math.min(Number(progress[i]||0),target),done=n>=target;
- return '<article class="dhikr"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div><button class="dhikr-bead" data-i="'+i+'" '+(done?'disabled':'')+' aria-label="عدّ الذكر">'+(done?'مكتمل ✓':'سبّح +1')+'</button></div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'اكتمل الذكر ولا يمكن إلغاء إنجازه':'اضغط مع كل تكرار')+'</small><span class="locked-status '+(done?'done':'')+'">'+(done?'منجز ✓':'قيد الذكر')+'</span></div></article>'}).join("");
- $$(".dhikr-bead").forEach(b=>b.onclick=()=>{const i=Number(b.dataset.i),p=getProgress(),target=arr[i][3]||1;p[i]=Math.min(target,Number(p[i]||0)+1);setProgress(p);renderAdhkar()});
+ $("#adhkarList").innerHTML=arr.map((x,i)=>{
+  const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target);
+  const done=Boolean(progress.done[i]),countReached=n>=target;
+  const countLabel=done?"مقفل ✓":countReached?"اكتمل العد":"سبّح +1";
+  const completeLabel=done?"منجز ✓":countReached?"تأكيد الإنجاز":"أكمل العد أولاً";
+  return '<article class="dhikr '+(done?'is-complete':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div><button class="dhikr-bead" data-i="'+i+'" '+(done||countReached?'disabled':'')+' aria-label="عدّ الذكر">'+countLabel+'</button></div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز ولا يمكن التراجع عنه':countReached?'اكتمل العدد؛ اضغط تأكيد الإنجاز لقفل الذكر':'اضغط مع كل تكرار')+'</small><button class="dhikr-complete" data-complete="'+i+'" '+(!countReached||done?'disabled':'')+'>'+completeLabel+'</button></div></article>';
+ }).join("");
+ $(".dhikr-bead").forEach(b=>b.onclick=()=>{
+  const i=Number(b.dataset.i),p=getProgress(),target=arr[i][3]||1;
+  p.counts[i]=Math.min(target,Number(p.counts[i]||0)+1);setProgress(p);renderAdhkar();
+ });
+ $(".dhikr-complete").forEach(b=>b.onclick=()=>{
+  const i=Number(b.dataset.complete),p=getProgress(),target=arr[i][3]||1;
+  if(Number(p.counts[i]||0)<target||p.done[i])return;
+  p.done[i]=true;setProgress(p);renderAdhkar();
+ });
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
 if(sessionSelect)sessionSelect.hidden=true;
