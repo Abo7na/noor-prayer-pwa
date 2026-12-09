@@ -1,0 +1,20 @@
+{
+  "name": "نور - السبحة ومواقيت الصلاة والأذكار",
+  "short_name": "نور",
+  "description": "سبحة إلكترونية ومواقيت الصلاة والأذكار",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5ef",
+  "theme_color": "#123c35",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
