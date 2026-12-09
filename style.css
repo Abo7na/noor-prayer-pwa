@@ -20,3 +20,22 @@ footer{text-align:center;padding:22px 12px;color:#66766d;font:18px 'Amiri',serif
 .dhikr-locked{border-radius:14px;background:#eef5ef;color:#315d49;padding:13px 15px;font-size:12px;font-weight:800}
 .stage-finished{text-align:center;background:#f8fcf8;border:1px solid #c9ddce;border-radius:16px;padding:25px 16px;color:var(--green);margin-top:12px}.stage-finished strong{font-size:18px}.stage-finished p{font-size:12px;color:var(--muted);margin-bottom:0}
 .dhikr-complete{cursor:pointer}.dhikr-complete:disabled{pointer-events:none;cursor:default}
+
+
+/* Audio library */
+.audio-card{background:#fff;border:1px solid #e6eae3;border-radius:17px;padding:16px;margin:12px 0}
+.audio-card h3{margin:0 0 12px;font-size:16px;color:var(--green)}
+.audio-card>label:not(.sound-option){display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+.audio-card select{width:100%;padding:11px;border:1px solid #dce3db;border-radius:10px;background:#fbfcfa;color:var(--ink);font:inherit}
+.audio-card audio{width:100%;margin:16px 0 6px}
+.audio-actions{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.audio-actions button{font:700 12px 'Cairo';cursor:pointer}
+.audio-actions .notify-btn{margin:0;flex:1}
+.audio-credit{font-size:11px;color:var(--muted);margin:10px 0 0}
+.audio-credit a{color:var(--green2);text-decoration:underline}
+.sound-option{display:flex;align-items:center;gap:9px;padding:9px 0;font-size:12px;border-bottom:1px solid #eef0eb}
+.sound-option input{accent-color:var(--green);width:18px;height:18px}
+#testSound{margin-top:13px}
+.audio-note{background:#f1f5ef;border:1px solid #dce7dc;border-radius:14px;padding:14px;margin-top:12px}
+.audio-note strong{color:var(--green);font-size:13px}
+.audio-note p{font-size:11px;line-height:1.9;color:var(--muted);margin:5px 0 0}
