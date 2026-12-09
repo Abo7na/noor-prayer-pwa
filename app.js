@@ -68,22 +68,30 @@ function getProgress(){
 function setProgress(p){localStorage.setItem(adhkarSessionKey(),JSON.stringify(p))}
 function renderAdhkar(){
  const arr=adhkar[currentKind],progress=getProgress();
- $("#adhkarList").innerHTML=arr.map((x,i)=>{
-  const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target);
-  const done=Boolean(progress.done[i]),countReached=n>=target;
-  const countLabel=done?"مقفل ✓":countReached?"اكتمل العد":"سبّح +1";
-  const completeLabel=done?"منجز ✓":countReached?"تأكيد الإنجاز":"أكمل العد أولاً";
-  return '<article class="dhikr '+(done?'is-complete':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div><button class="dhikr-bead" data-i="'+i+'" '+(done||countReached?'disabled':'')+' aria-label="عدّ الذكر">'+countLabel+'</button></div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز ولا يمكن التراجع عنه':countReached?'اكتمل العدد؛ اضغط تأكيد الإنجاز لقفل الذكر':'اضغط مع كل تكرار')+'</small><button class="dhikr-complete" data-complete="'+i+'" '+(!countReached||done?'disabled':'')+'>'+completeLabel+'</button></div></article>';
- }).join("");
- $(".dhikr-bead").forEach(b=>b.onclick=()=>{
+ const doneCount=arr.reduce((n,_,i)=>n+(progress.done[i]?1:0),0);
+ const prayerMode=currentKind==="prayer";
+ const activeIndex=prayerMode?arr.findIndex((_,i)=>!progress.done[i]):-1;
+ const indices=prayerMode?(activeIndex<0?[]:[activeIndex]):arr.map((_,i)=>i);
+ if(prayerMode){
+  const allDone=activeIndex<0;
+  $("#adhkarList").innerHTML='<div class="stage-head"><span>مراحل أذكار الصلاة</span><strong>'+(allDone?arr.length:activeIndex+1)+' / '+arr.length+'</strong><div class="stage-track"><span style="width:'+Math.round(doneCount/arr.length*100)+'%"></span></div><small>'+doneCount+' من '+arr.length+' مراحل مكتملة</small></div>'+(allDone?'<article class="stage-finished"><strong>أتممت أذكار هذه الصلاة</strong><p>تقبّل الله منك، يمكنك اختيار صلاة أخرى لبدء جلسة جديدة.</p></article>':renderDhikrCard(activeIndex,arr[activeIndex],progress,true));
+ }else{
+  $("#adhkarList").innerHTML=indices.map(i=>renderDhikrCard(i,arr[i],progress,false)).join("");
+ }
+ $$(".dhikr-bead").forEach(b=>b.onclick=()=>{
   const i=Number(b.dataset.i),p=getProgress(),target=arr[i][3]||1;
+  if(p.done[i]||Number(p.counts[i]||0)>=target)return;
   p.counts[i]=Math.min(target,Number(p.counts[i]||0)+1);setProgress(p);renderAdhkar();
  });
- $(".dhikr-complete").forEach(b=>b.onclick=()=>{
+ $$(".dhikr-complete").forEach(b=>b.onclick=()=>{
   const i=Number(b.dataset.complete),p=getProgress(),target=arr[i][3]||1;
-  if(Number(p.counts[i]||0)<target||p.done[i])return;
+  if(p.done[i]||Number(p.counts[i]||0)<target)return;
   p.done[i]=true;setProgress(p);renderAdhkar();
  });
+}
+function renderDhikrCard(i,x,progress,stage){
+ const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target),done=Boolean(progress.done[i]),countReached=n>=target;
+ return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
 if(sessionSelect)sessionSelect.hidden=true;
