@@ -10,7 +10,7 @@
 <header><div class="brand"><span class="mark">☾</span><div><b>نــور</b><small>رفيق يومك للذكر والصلاة</small></div></div><button id="installBtn" class="install" hidden>تثبيت التطبيق</button></header>
 <main>
 <section class="hero"><div><p class="eyebrow">السَّلَامُ عَلَيْكُمْ</p><h1>اجعل لسانك رطباً بذكر الله</h1><p id="locationLabel">جارٍ تحديد موقعك…</p></div><div class="datebox"><span id="hijri">—</span><small id="gregorian">—</small></div></section>
-<nav class="tabs"><button class="tab active" data-tab="prayer">الصلاة</button><button class="tab" data-tab="tasbih">السبحة</button><button class="tab" data-tab="adhkar">الأذكار</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="prayer">الصلاة</button><button class="tab" data-tab="tasbih">السبحة</button><button class="tab" data-tab="adhkar">الأذكار</button><button class="tab" data-tab="audio">الصوتيات</button></nav>
 <section id="prayer" class="panel active">
 <div class="section-head"><div><h2>مواقيت الصلاة</h2><p>تُحسب وفق موقعك الجغرافي</p></div><button id="refresh" class="ghost">تحديث ↻</button></div>
 <div class="next-card"><span>الصلاة القادمة</span><strong id="nextName">—</strong><div id="countdown">—</div><small id="nextTime">—</small></div>
@@ -28,6 +28,33 @@
 <div class="adhkar-tabs"><button class="active" data-kind="morning">أذكار الصباح</button><button data-kind="evening">أذكار المساء</button><button data-kind="prayer">بعد الصلاة</button></div>
 <div class="session-row" id="prayerSessionWrap"><label for="prayerSession">جلسة الصلاة:</label><select id="prayerSession"><option value="Fajr">الفجر</option><option value="Dhuhr">الظهر</option><option value="Asr">العصر</option><option value="Maghrib">المغرب</option><option value="Isha">العشاء</option></select></div>
 <div id="adhkarList" class="adhkar-list"></div>
+</section>
+<section id="audio" class="panel">
+ <div class="section-head"><div><h2>القرآن الكريم</h2><p>تلاوة متزامنة مع نص الآيات بصوت ياسر الدوسري</p></div></div>
+ <div class="audio-card quran-reader">
+  <h3>القرآن الكريم — تلاوة متزامنة مع الآيات</h3>
+  <p class="hint">تلاوة بصوت ياسر الدوسري متزامنة مع نص القرآن؛ ينتقل التشغيل آيةً بعد آية ويظلّل الآية الحالية. يمكنك إيقاف التلاوة مؤقتاً أو اختيار أي آية للبدء منها.</p>
+  <label for="syncSurah">اختر السورة</label>
+  <select id="syncSurah"><option value="1">الفاتحة</option></select>
+  <div id="quranVerses" class="quran-verses"><p class="hint">اختر السورة لتحميل نصها.</p></div>
+  <audio id="syncPlayer" controls preload="none"></audio>
+  <div class="audio-actions"><button id="syncPrev" class="ghost">الآية السابقة</button><button id="syncPlay" class="notify-btn">ابدأ التلاوة</button><button id="syncNext" class="ghost">الآية التالية</button></div>
+  <small id="syncStatus" class="hint">يُحفظ نص السورة بعد تحميله لعرضه لاحقاً دون إنترنت؛ تشغيل الصوت يحتاج اتصالاً حالياً.</small>
+  <small class="hint">القارئ: ياسر الدوسري • مصدر بيانات التلاوة: Quran API / The Quran Project.</small>
+ </div>
+ <div class="audio-card">
+  <h3>الاستماع إلى الأذكار</h3>
+  <p class="hint">هذا القسم مخصص للتسجيلات الحقيقية بصوت ياسر الدوسري. إلى حين تجهيز ملفات الأذكار الصوتية المعتمدة، لا نعرض القراءة الآلية على أنها صوت الشيخ.</p>
+  <small class="hint">سيظهر مشغّل مستقل لكل ذكر عند إضافة ملفه الصوتي.</small>
+ </div>
+ <div class="audio-card">
+  <h3>الأصوات والتنبيهات</h3>
+  <label class="sound-option"><input type="checkbox" id="tapSoundEnabled"> صوت خفيف عند ضغط السبحة وإكمال الذكر</label>
+  <label class="sound-option"><input type="checkbox" id="prayerSoundEnabled"> تنبيه صوتي عند دخول وقت الصلاة</label>
+  <button id="testSound" class="ghost">تجربة الصوت</button>
+  <p class="hint">تنبيه الصلاة هنا نغمة قصيرة وليس أذاناً. يلزم بقاء التطبيق مفتوحاً، وقد يمنع الهاتف الصوت إذا كان التطبيق في الخلفية أو الجهاز مقفلاً.</p>
+ </div>
+ <div class="audio-note"><strong>الاستماع دون إنترنت</strong><p>الواجهة والتنبيهات المحلية تعمل دون اتصال بعد تثبيت التطبيق. تنزيل التلاوات والأذكار سيُفعّل فقط للمصادر التي تسمح بحفظ الملفات داخل مساحة التطبيق الخاصة على جهازك؛ لن تُرفع الملفات إلى خوادم نور.</p></div>
 </section>
 </main>
 <footer>اللهم أعنّا على ذكرك وشكرك وحسن عبادتك <small>نور • يعمل كتطبيق ويب قابل للتثبيت</small></footer>
