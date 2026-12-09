@@ -91,7 +91,7 @@ function renderAdhkar(){
 }
 function renderDhikrCard(i,x,progress,stage){
  const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target),done=Boolean(progress.done[i]),countReached=n>=target;
- return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small><button type="button" class="dhikr-speak ghost" data-speak="'+i+'">استمع للذكر</button>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
+ return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
 if(sessionSelect)sessionSelect.hidden=true;
@@ -279,14 +279,6 @@ $("#syncPrev").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.max(0,syncIndex
 $("#syncNext").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.min(syncVerses.length-1,syncIndex+1);playSyncVerse()};
 syncPlayer.addEventListener("loadedmetadata",()=>{if(Number.isFinite(syncPlayer.duration)&&syncPlayer.duration>0)$("#syncStatus").textContent="ياسر الدوسري — الآية "+syncVerses[syncIndex].number+" • "+Math.round(syncPlayer.duration)+" ثانية"});
 syncPlayer.addEventListener("ended",()=>{if(syncIndex<syncVerses.length-1){syncIndex++;playSyncVerse()}else $("#syncStatus").textContent="اكتملت السورة، تقبّل الله منك."});
-$("#adhkarList").addEventListener("click",event=>{
- const button=event.target.closest(".dhikr-speak");if(!button)return;
- const list=adhkar[currentKind],item=list[Number(button.dataset.speak)];if(!item)return;
- if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){alert("ميزة القراءة الصوتية غير مدعومة في هذا الجهاز.");return}
- speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(item[0]);utterance.lang="ar-SA";utterance.rate=.88;utterance.pitch=1;
- const voices=speechSynthesis.getVoices();const arabic=voices.find(v=>v.lang?.toLowerCase().startsWith("ar"));if(arabic)utterance.voice=arabic;
- speechSynthesis.speak(utterance);
-});
-$("#stopDhikrSpeech").onclick=()=>{if("speechSynthesis"in window)speechSynthesis.cancel()};
+// Synthetic speech is intentionally disabled; real adhkar recordings are not yet integrated.
 const syncTab=document.querySelector('[data-tab="audio"]');
 if(syncTab)syncTab.addEventListener("click",()=>{if(!syncLoaded)loadSyncSurah(syncSurahSelect.value)});
