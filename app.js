@@ -199,19 +199,21 @@ async function loadSyncSurah(number){
    const cachedNames=getCachedSurahNames();
    if(cachedNames)setSurahOptions(cachedNames);
    else{
-    const metaResponse=await fetch("https://api.alquran.cloud/v1/meta");
-    if(metaResponse.ok){
-     const meta=await metaResponse.json();
-     const refs=meta.data?.surahs?.references||[];
-     if(refs.length){
-      const names=refs.map(s=>({number:s.number,name:s.name}));
-      try{localStorage.setItem("noor-quran-surah-list",JSON.stringify(names))}catch{}
-      setSurahOptions(names);
+    try{
+     const metaResponse=await fetch("https://api.alquran.cloud/v1/meta");
+     if(metaResponse.ok){
+      const meta=await metaResponse.json();
+      const refs=meta.data?.surahs?.references||[];
+      if(refs.length){
+       const names=refs.map(s=>({number:s.number,name:s.name}));
+       try{localStorage.setItem("noor-quran-surah-list",JSON.stringify(names))}catch{}
+       setSurahOptions(names);
+      }
      }
-    }
+    }catch{}
    }
    if(loadToken!==syncLoadToken)return;
-   syncSurahSelect.value=String(number);
+   if(syncSurahSelect.options.length>1)syncSurahSelect.value=String(number);
   }
   let ayahs=null;
   try{
