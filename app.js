@@ -91,7 +91,7 @@ function renderAdhkar(){
 }
 function renderDhikrCard(i,x,progress,stage){
  const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target),done=Boolean(progress.done[i]),countReached=n>=target;
- return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small>'<button type="button" class="dhikr-speak ghost" data-speak="' +i+ '">استمع للذكر</button>+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
+ return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small><button type="button" class="dhikr-speak ghost" data-speak="'+i+'">استمع للذكر</button>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
 if(sessionSelect)sessionSelect.hidden=true;
@@ -225,6 +225,13 @@ const syncSurahSelect=$("#syncSurah"),syncPlayer=$("#syncPlayer"),quranVerses=$(
 let syncVerses=[],syncIndex=0,syncBusy=false,syncLoaded=false;
 async function loadSyncSurah(number){
  $("#syncStatus").textContent="جارٍ تحميل نص السورة…";
+ try{
+  if(syncSurahSelect.options.length<=1){
+   const metaResponse=await fetch("https://api.alquran.cloud/v1/meta");
+   if(metaResponse.ok){const meta=await metaResponse.json();const refs=meta.data?.surahs?.references||[];if(refs.length)syncSurahSelect.innerHTML=refs.map(s=>'<option value="'+s.number+'">'+s.name+'</option>').join("");syncSurahSelect.value=String(number)}
+  }
+ }catch{}
+
  try{
   const response=await fetch("https://api.alquran.cloud/v1/surah/"+number);
   if(!response.ok)throw Error("تعذر تحميل نص القرآن");
