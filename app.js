@@ -266,9 +266,18 @@ async function playSyncVerse(){
  finally{syncBusy=false;$("#syncPlay").disabled=false}
 }
 syncSurahSelect.onchange=()=>{syncPlayer.pause();syncPlayer.removeAttribute("src");loadSyncSurah(syncSurahSelect.value)};
-$("#syncPlay").onclick=()=>{if(!syncLoaded)loadSyncSurah(syncSurahSelect.value).then(()=>playSyncVerse());else if(syncPlayer.paused&&syncPlayer.src)syncPlayer.play().catch(()=>playSyncVerse());else playSyncVerse()};
+$("#syncPlay").onclick=async()=>{
+ if(!syncLoaded){await loadSyncSurah(syncSurahSelect.value);if(!syncLoaded)return;syncIndex=0;await playSyncVerse();return}
+ if(!syncPlayer.paused){syncPlayer.pause();$("#syncPlay").textContent="استئناف التلاوة";$("#syncStatus").textContent="أوقفت التلاوة مؤقتاً عند الآية "+syncVerses[syncIndex].number;return}
+ if(syncPlayer.src){try{await syncPlayer.play();$("#syncPlay").textContent="إيقاف مؤقت";return}catch{}}
+ await playSyncVerse();
+};
+syncPlayer.addEventListener("play",()=>{$("#syncPlay").textContent="إيقاف مؤقت"});
+syncPlayer.addEventListener("pause",()=>{$("#syncPlay").textContent="استئناف التلاوة"});
+syncPlayer.addEventListener("error",()=>{$("#syncStatus").textContent="تعذر تحميل صوت الآية. تحقق من الاتصال ثم أعد المحاولة."});
 $("#syncPrev").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.max(0,syncIndex-1);playSyncVerse()};
 $("#syncNext").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.min(syncVerses.length-1,syncIndex+1);playSyncVerse()};
+syncPlayer.addEventListener("loadedmetadata",()=>{if(Number.isFinite(syncPlayer.duration)&&syncPlayer.duration>0)$("#syncStatus").textContent="ياسر الدوسري — الآية "+syncVerses[syncIndex].number+" • "+Math.round(syncPlayer.duration)+" ثانية"});
 syncPlayer.addEventListener("ended",()=>{if(syncIndex<syncVerses.length-1){syncIndex++;playSyncVerse()}else $("#syncStatus").textContent="اكتملت السورة، تقبّل الله منك."});
 $("#adhkarList").addEventListener("click",event=>{
  const button=event.target.closest(".dhikr-speak");if(!button)return;
