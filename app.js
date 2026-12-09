@@ -214,6 +214,7 @@ setInterval(checkPrayerTone,10000);
 // Add the optional tap feedback to the existing tasbih and adhkar controls.
 const originalAdd=add;
 add=function(){originalAdd();playLocalTone("tap")};
+$("#bead").onclick=add;
 const originalRenderAdhkar=renderAdhkar;
 renderAdhkar=function(){originalRenderAdhkar();$$("#adhkarList .dhikr-bead").forEach(b=>{if(b.dataset.soundBound)return;b.dataset.soundBound="1";const old=b.onclick;b.onclick=()=>{if(old)old();playLocalTone("tap")}});$$("#adhkarList .dhikr-complete").forEach(b=>{if(b.dataset.soundBound)return;b.dataset.soundBound="1";const old=b.onclick;b.onclick=()=>{if(old)old();playLocalTone("complete")}})};
 renderAdhkar();
