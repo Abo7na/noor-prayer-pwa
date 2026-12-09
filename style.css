@@ -39,3 +39,12 @@ footer{text-align:center;padding:22px 12px;color:#66766d;font:18px 'Amiri',serif
 .audio-note{background:#f1f5ef;border:1px solid #dce7dc;border-radius:14px;padding:14px;margin-top:12px}
 .audio-note strong{color:var(--green);font-size:13px}
 .audio-note p{font-size:11px;line-height:1.9;color:var(--muted);margin:5px 0 0}
+
+
+/* Quran verse-by-verse reader and local Arabic adhkar speech */
+.quran-reader .quran-verses{max-height:420px;overflow:auto;border:1px solid #e6eae3;border-radius:13px;padding:8px;margin:12px 0;background:#fbfcfa}
+.quran-verse{display:block;width:100%;border:0;border-bottom:1px solid #edf0ea;background:transparent;text-align:right;padding:12px 9px;color:var(--ink);font:20px/2 'Amiri',serif;cursor:pointer}
+.quran-verse small{display:inline-flex;margin-right:8px;color:var(--green2);font:11px 'Cairo';border:1px solid #dce7dc;border-radius:20px;padding:2px 7px}
+.quran-verse.current{background:#e8f2e9;color:#123c35;border-radius:9px;box-shadow:inset -3px 0 #d8b56d}
+.quran-reader audio{width:100%;margin:12px 0}
+.dhikr-speak{font:700 11px 'Cairo';padding:7px 10px;white-space:nowrap}

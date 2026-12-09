@@ -91,7 +91,7 @@ function renderAdhkar(){
 }
 function renderDhikrCard(i,x,progress,stage){
  const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target),done=Boolean(progress.done[i]),countReached=n>=target;
- return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
+ return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small><button type="button" class="dhikr-speak ghost" data-speak="'+i+'">استمع للذكر</button>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
 }
 $$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
 if(sessionSelect)sessionSelect.hidden=true;
@@ -218,3 +218,66 @@ $("#bead").onclick=add;
 const originalRenderAdhkar=renderAdhkar;
 renderAdhkar=function(){originalRenderAdhkar();$$("#adhkarList .dhikr-bead").forEach(b=>{if(b.dataset.soundBound)return;b.dataset.soundBound="1";const old=b.onclick;b.onclick=()=>{if(old)old();playLocalTone("tap")}});$$("#adhkarList .dhikr-complete").forEach(b=>{if(b.dataset.soundBound)return;b.dataset.soundBound="1";const old=b.onclick;b.onclick=()=>{if(old)old();playLocalTone("complete")}})};
 renderAdhkar();
+
+
+// ===== Quran text with verse-by-verse synchronized playback (Yasser Al-Dosari) =====
+const syncSurahSelect=$("#syncSurah"),syncPlayer=$("#syncPlayer"),quranVerses=$("#quranVerses");
+let syncVerses=[],syncIndex=0,syncBusy=false,syncLoaded=false;
+async function loadSyncSurah(number){
+ $("#syncStatus").textContent="جارٍ تحميل نص السورة…";
+ try{
+  if(syncSurahSelect.options.length<=1){
+   const metaResponse=await fetch("https://api.alquran.cloud/v1/meta");
+   if(metaResponse.ok){const meta=await metaResponse.json();const refs=meta.data?.surahs?.references||[];if(refs.length)syncSurahSelect.innerHTML=refs.map(s=>'<option value="'+s.number+'">'+s.name+'</option>').join("");syncSurahSelect.value=String(number)}
+  }
+ }catch{}
+
+ try{
+  const response=await fetch("https://api.alquran.cloud/v1/surah/"+number);
+  if(!response.ok)throw Error("تعذر تحميل نص القرآن");
+  const payload=await response.json();
+  if(payload.code!==200||!payload.data?.ayahs)throw Error("لم يصل نص السورة من المصدر");
+  syncVerses=payload.data.ayahs.map(a=>({number:a.numberInSurah,text:a.text}));
+  syncIndex=0;
+  quranVerses.innerHTML=syncVerses.map((v,i)=>'<button type="button" class="quran-verse" data-verse="'+i+'"><span>'+v.text+'</span><small>﴿'+v.number+'﴾</small></button>').join("");
+  quranVerses.querySelectorAll(".quran-verse").forEach(b=>b.addEventListener("click",()=>{syncIndex=Number(b.dataset.verse);playSyncVerse()}));
+  syncLoaded=true;highlightSyncVerse();
+  $("#syncStatus").textContent="تم تحميل "+syncVerses.length+" آية. اضغط على آية أو ابدأ التلاوة.";
+ }catch(e){$("#syncStatus").textContent=(e.message||"تعذر تحميل السورة")+"؛ تحقق من الاتصال."}
+}
+function highlightSyncVerse(){
+ quranVerses.querySelectorAll(".quran-verse").forEach((b,i)=>b.classList.toggle("current",i===syncIndex));
+ const active=quranVerses.querySelector(".quran-verse.current");if(active)active.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+async function playSyncVerse(){
+ if(syncBusy||!syncVerses.length)return;
+ syncBusy=true;$("#syncPlay").disabled=true;
+ try{
+  const surah=Number(syncSurahSelect.value),ayah=syncVerses[syncIndex];
+  $("#syncStatus").textContent="جارٍ تجهيز الآية "+ayah.number+"…";
+  const response=await fetch("https://quranapi.pages.dev/api/audio/"+surah+"/"+ayah.number+".json");
+  if(!response.ok)throw Error("تعذر جلب تسجيل الآية");
+  const data=await response.json(),record=data["4"];
+  if(!record?.url&&!record?.originalUrl)throw Error("تسجيل ياسر الدوسري غير متاح لهذه الآية");
+  syncPlayer.src=record.url||record.originalUrl;syncPlayer.load();
+  highlightSyncVerse();await syncPlayer.play();
+  $("#syncStatus").textContent="ياسر الدوسري — الآية "+ayah.number+" من "+syncVerses.length;
+ }catch(e){$("#syncStatus").textContent=e.message||"تعذر تشغيل الآية"}
+ finally{syncBusy=false;$("#syncPlay").disabled=false}
+}
+syncSurahSelect.onchange=()=>{syncPlayer.pause();syncPlayer.removeAttribute("src");loadSyncSurah(syncSurahSelect.value)};
+$("#syncPlay").onclick=()=>{if(!syncLoaded)loadSyncSurah(syncSurahSelect.value).then(()=>playSyncVerse());else if(syncPlayer.paused&&syncPlayer.src)syncPlayer.play().catch(()=>playSyncVerse());else playSyncVerse()};
+$("#syncPrev").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.max(0,syncIndex-1);playSyncVerse()};
+$("#syncNext").onclick=()=>{if(!syncLoaded)return;syncIndex=Math.min(syncVerses.length-1,syncIndex+1);playSyncVerse()};
+syncPlayer.addEventListener("ended",()=>{if(syncIndex<syncVerses.length-1){syncIndex++;playSyncVerse()}else $("#syncStatus").textContent="اكتملت السورة، تقبّل الله منك."});
+$("#adhkarList").addEventListener("click",event=>{
+ const button=event.target.closest(".dhikr-speak");if(!button)return;
+ const list=adhkar[currentKind],item=list[Number(button.dataset.speak)];if(!item)return;
+ if(!("speechSynthesis"in window)||!("SpeechSynthesisUtterance"in window)){alert("ميزة القراءة الصوتية غير مدعومة في هذا الجهاز.");return}
+ speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(item[0]);utterance.lang="ar-SA";utterance.rate=.88;utterance.pitch=1;
+ const voices=speechSynthesis.getVoices();const arabic=voices.find(v=>v.lang?.toLowerCase().startsWith("ar"));if(arabic)utterance.voice=arabic;
+ speechSynthesis.speak(utterance);
+});
+$("#stopDhikrSpeech").onclick=()=>{if("speechSynthesis"in window)speechSynthesis.cancel()};
+const syncTab=document.querySelector('[data-tab="audio"]');
+if(syncTab)syncTab.addEventListener("click",()=>{if(!syncLoaded)loadSyncSurah(syncSurahSelect.value)});
