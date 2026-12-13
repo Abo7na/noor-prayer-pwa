@@ -92,7 +92,11 @@ let adhanSettings = (() => {
   return { enabled:Boolean(saved && saved.enabled), volume:Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : adhanDefaults.volume,
     prayers:Object.fromEntries(Object.keys(adhanDefaults.prayers).map((key) => [key, typeof prayers[key] === "boolean" ? prayers[key] : true])) };
 })();
+const DEFAULT_ADHAN_URL = "https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg";
 let adhanAudioContext = null, adhanUnlocked = false, storedAdhanBlob = null, storedAdhanUrl = null, customAdhanAudio = null;
+let defaultAdhanBlob = null, defaultAdhanUrl = null;
+let defaultAdhanAudio = new Audio(DEFAULT_ADHAN_URL);
+defaultAdhanAudio.preload = "auto";
 const pendingAdhanKeys = new Set();
 function openAdhanDatabase() {
   return new Promise((resolve,reject) => {
@@ -114,6 +118,45 @@ async function readAdhanBlob() {
     req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>reject(req.error||new Error("database-read-failed")); });
   db.close(); return blob;
 }
+async function readDefaultAdhanBlob() {
+  const db=await openAdhanDatabase();
+  try {
+    return await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readonly"); const req=tx.objectStore("audio").get("default-adhan");
+      req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>reject(req.error||new Error("database-read-failed")); });
+  } finally { db.close(); }
+}
+async function saveDefaultAdhanBlob(blob) {
+  const db=await openAdhanDatabase();
+  try {
+    await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").put(blob,"default-adhan");
+      tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("database-write-failed")); tx.onabort=()=>reject(tx.error||new Error("database-write-aborted")); });
+  } finally { db.close(); }
+}
+function useDefaultAdhanBlob(blob) {
+  defaultAdhanBlob=blob;
+  if(defaultAdhanUrl) URL.revokeObjectURL(defaultAdhanUrl);
+  defaultAdhanUrl=blob?URL.createObjectURL(blob):null;
+  if(defaultAdhanAudio.paused) defaultAdhanAudio.src=defaultAdhanUrl||DEFAULT_ADHAN_URL;
+}
+async function loadDefaultAdhan() {
+  try {
+    let blob=await readDefaultAdhanBlob();
+    if(!(blob instanceof Blob) || blob.size<=0 || blob.size>5*1024*1024) {
+      const response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache"});
+      if(!response.ok) throw new Error("default-adhan-download-failed");
+      const downloaded=await response.blob();
+      if(downloaded.size<=0 || downloaded.size>5*1024*1024) throw new Error("default-adhan-invalid-size");
+      blob=new Blob([downloaded],{type:"audio/ogg"});
+      await saveDefaultAdhanBlob(blob);
+    }
+    useDefaultAdhanBlob(blob);
+    return true;
+  } catch {
+    // Keep the Wikimedia audio URL as a streaming fallback if automatic local caching is unavailable.
+    defaultAdhanAudio.src=DEFAULT_ADHAN_URL;
+    return false;
+  }
+}
 async function deleteAdhanBlob() {
   const db=await openAdhanDatabase();
   await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").delete("custom-adhan");
@@ -131,8 +174,8 @@ async function loadSavedAdhan() {
     const blob=await readAdhanBlob();
     if(blob instanceof Blob && blob.size>0 && blob.size<=15*1024*1024 && blob.type.startsWith("audio/")){
       useAdhanBlob(blob); $("#adhanFileStatus").textContent="يوجد ملف أذان محفوظ على هذا الجهاز.";
-    } else $("#adhanFileStatus").textContent="لم يُحفظ ملف أذان بعد؛ سيُستخدم التنبيه القصير.";
-  } catch { $("#adhanFileStatus").textContent="تعذر الوصول إلى التخزين المحلي للصوت في هذا المتصفح."; }
+    } else $("#adhanFileStatus").textContent="الأذان الافتراضي جاهز تلقائياً؛ يمكنك اختيار تسجيلك الخاص اختيارياً.";
+  } catch { $("#adhanFileStatus").textContent="تعذر قراءة ملفك الشخصي؛ سيبقى الأذان الافتراضي متاحاً."; }
 }
 function persistAdhanSettings(){try{localStorage.setItem("zad-adhan-settings",JSON.stringify(adhanSettings));}catch{$("#adhanStatus").textContent="تعذر حفظ الإعدادات؛ قد تكون مساحة التخزين ممتلئة.";}}
 function syncAdhanControls(){
@@ -142,7 +185,14 @@ function syncAdhanControls(){
   $("#removeAdhanFile").disabled=!adhanSettings.enabled||!storedAdhanBlob;
 }
 async function playPrayerAlert(){
-  if(storedAdhanBlob&&customAdhanAudio){customAdhanAudio.pause();customAdhanAudio.currentTime=0;customAdhanAudio.volume=adhanSettings.volume;await customAdhanAudio.play();return;}
+  const selectedAudio=storedAdhanBlob&&customAdhanAudio?customAdhanAudio:defaultAdhanAudio;
+  if(selectedAudio){
+    selectedAudio.pause();
+    try { selectedAudio.currentTime=0; } catch {}
+    selectedAudio.volume=adhanSettings.volume;
+    await selectedAudio.play();
+    return;
+  }
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!AudioContextClass) throw new Error("audio-unavailable");
   if(!adhanAudioContext) adhanAudioContext=new AudioContextClass();
@@ -174,7 +224,7 @@ async function checkPrayerAlerts(){
 $("#adhanEnabled").addEventListener("change",async()=>{
   adhanSettings.enabled=$("#adhanEnabled").checked;
   if(adhanSettings.enabled){
-    try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass&&!storedAdhanBlob)throw Error("unsupported");
+    try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass&&!storedAdhanBlob&&!defaultAdhanAudio)throw Error("unsupported");
       if(AudioContextClass&&!adhanAudioContext)adhanAudioContext=new AudioContextClass();if(adhanAudioContext)await adhanAudioContext.resume();
       adhanUnlocked=false;$("#adhanStatus").textContent="تم تفعيل الإعداد. اضغط تجربة الصوت مرة واحدة للسماح بالتشغيل في هذه الجلسة.";
     }catch{adhanSettings.enabled=false;adhanUnlocked=false;$("#adhanStatus").textContent="تعذر تفعيل الصوت في هذا المتصفح.";}
@@ -193,15 +243,27 @@ $("#adhanFile").addEventListener("change",async()=>{
   catch{$("#adhanFileStatus").textContent="تعذر حفظ الملف؛ تحقق من مساحة التخزين ودعم المتصفح.";}
 });
 $("#removeAdhanFile").addEventListener("click",async()=>{
-  try{await deleteAdhanBlob();useAdhanBlob(null);$("#adhanFile").value="";$("#adhanFileStatus").textContent="أزيل ملف الأذان؛ سيُستخدم التنبيه القصير.";syncAdhanControls();}
+  try{await deleteAdhanBlob();useAdhanBlob(null);$("#adhanFile").value="";$("#adhanFileStatus").textContent="أزيل التسجيل الشخصي؛ عاد التطبيق إلى الأذان الافتراضي.";syncAdhanControls();}
   catch{$("#adhanFileStatus").textContent="تعذر إزالة الملف المحفوظ.";}
 });
 $("#testAdhan").addEventListener("click",async()=>{
-  try{if(!storedAdhanBlob){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)throw Error("unsupported");if(!adhanAudioContext)adhanAudioContext=new AudioContextClass();await adhanAudioContext.resume();}
-    await playPrayerAlert();adhanUnlocked=true;$("#adhanStatus").textContent=storedAdhanBlob?"يعمل ملف الأذان الذي اخترته.":"هذه نغمة تنبيه قصيرة وليست أذاناً كاملاً. يمكنك اختيار ملف أذان من جهازك.";
-  }catch{$("#adhanStatus").textContent="تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";}
+  try{
+    if(!storedAdhanBlob){
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(AudioContextClass){if(!adhanAudioContext)adhanAudioContext=new AudioContextClass();if(adhanAudioContext.state==="suspended")await adhanAudioContext.resume();}
+    }
+    await playPrayerAlert();
+    adhanUnlocked=true;
+    $("#adhanStatus").textContent=storedAdhanBlob?"يعمل تسجيل الأذان الشخصي.":"يعمل الأذان الافتراضي. سيُحفظ تلقائياً على هذا الجهاز عند توفر الاتصال.";
+  }catch{$("#adhanStatus").textContent="تعذر تشغيل الأذان. تحقق من اتصال الإنترنت وإعدادات صوت الجهاز، ثم أعد التجربة.";}
 });
-syncAdhanControls();loadSavedAdhan().then(() => { syncAdhanControls(); if (adhanSettings.enabled) $("#adhanStatus").textContent = "الإعداد محفوظ؛ اضغط تجربة الصوت لتفعيله في هذه الجلسة."; });
+syncAdhanControls();
+loadSavedAdhan().then(async() => {
+  syncAdhanControls();
+  await loadDefaultAdhan();
+  if(!storedAdhanBlob) $("#adhanFileStatus").textContent=defaultAdhanBlob?"الأذان الافتراضي محفوظ على هذا الجهاز ويعمل دون إنترنت.":"الأذان الافتراضي جاهز؛ سيُحفظ تلقائياً عند توفر الاتصال.";
+  if(adhanSettings.enabled) $("#adhanStatus").textContent="الإعداد محفوظ؛ اضغط تجربة الصوت لتفعيله في هذه الجلسة.";
+});
 
 let prayerScheduleDate = dateKey();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPrayerAlerts(); });
