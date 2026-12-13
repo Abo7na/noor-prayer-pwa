@@ -96,7 +96,11 @@ const DEFAULT_ADHAN_URL = "https://upload.wikimedia.org/wikipedia/commons/b/b0/B
 let adhanAudioContext = null, adhanUnlocked = false, storedAdhanBlob = null, storedAdhanUrl = null, customAdhanAudio = null;
 let defaultAdhanBlob = null, defaultAdhanUrl = null;
 let defaultAdhanAudio = new Audio(DEFAULT_ADHAN_URL);
-defaultAdhanAudio.preload = "auto";
+defaultAdhanAudio.preload = "none";
+defaultAdhanAudio.volume = adhanSettings.volume;
+defaultAdhanAudio.addEventListener("ended", () => {
+  if(defaultAdhanUrl) defaultAdhanAudio.src = defaultAdhanUrl;
+});
 const pendingAdhanKeys = new Set();
 function openAdhanDatabase() {
   return new Promise((resolve,reject) => {
@@ -235,7 +239,8 @@ $("#adhanEnabled").addEventListener("change",()=>{
 $("[data-adhan-prayer]").forEach(input=>input.addEventListener("change",()=>{adhanSettings.prayers[input.dataset.adhanPrayer]=input.checked;persistAdhanSettings();}));
 $("#adhanVolume").addEventListener("input",()=>{
   const value=Number($("#adhanVolume").value);adhanSettings.volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):adhanDefaults.volume;
-  if(customAdhanAudio)customAdhanAudio.volume=adhanSettings.volume;persistAdhanSettings();
+  if(customAdhanAudio)customAdhanAudio.volume=adhanSettings.volume;
+  defaultAdhanAudio.volume=adhanSettings.volume;persistAdhanSettings();
 });
 $("#adhanFile").addEventListener("change",async()=>{
   const file=$("#adhanFile").files&&$("#adhanFile").files[0];if(!file)return;
