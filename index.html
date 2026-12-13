@@ -62,6 +62,22 @@
       </select>
       <label for="asr">حساب صلاة العصر</label>
       <select id="asr"><option value="0">الشافعي / المالكي / الحنبلي</option><option value="1">الحنفي</option></select>
+
+      <div class="adhan-settings" aria-labelledby="adhanSettingsTitle">
+        <h4 id="adhanSettingsTitle">تنبيه الصلاة الصوتي</h4>
+        <p class="hint">يعمل التنبيه أثناء فتح التطبيق فقط. فعّل الصوت بضغط الزر، ثم جرّبه. لا يضمن المتصفح تشغيله بعد إغلاق التطبيق.</p>
+        <label class="adhan-master"><input type="checkbox" id="adhanEnabled"> تفعيل التنبيه الصوتي</label>
+        <div class="adhan-prayers">
+          <label><input type="checkbox" data-adhan-prayer="Fajr"> الفجر</label>
+          <label><input type="checkbox" data-adhan-prayer="Dhuhr"> الظهر</label>
+          <label><input type="checkbox" data-adhan-prayer="Asr"> العصر</label>
+          <label><input type="checkbox" data-adhan-prayer="Maghrib"> المغرب</label>
+          <label><input type="checkbox" data-adhan-prayer="Isha"> العشاء</label>
+        </div>
+        <label for="adhanVolume">مستوى الصوت</label>
+        <input id="adhanVolume" class="adhan-volume" type="range" min="0" max="1" step="0.05" value="0.6">
+        <div class="adhan-actions"><button id="testAdhan" type="button">تجربة التنبيه</button><small id="adhanStatus" aria-live="polite">الصوت متوقف افتراضياً.</small></div>
+      </div>
       <p class="hint">قد تختلف المواقيت دقائق بين طرق الحساب والمساجد المحلية. اختر الإعداد المعتمد في منطقتك.</p>
     </div>
   </section>
