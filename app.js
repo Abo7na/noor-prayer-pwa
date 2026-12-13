@@ -72,6 +72,17 @@ function nextPrayer() {
   date.setHours(parts[0] || 0, parts[1] || 0, 0, 0);
   return { key:"Fajr", date };
 }
+function isMatchingPrayerCache(cached, latitude, longitude) {
+  return Boolean(
+    cached &&
+    Number(cached.lat) === Number(latitude) &&
+    Number(cached.lon) === Number(longitude) &&
+    cached.method === $("#method").value &&
+    cached.asr === $("#asr").value &&
+    cached.date === new Date().toDateString() &&
+    hasValidPrayerTimings(cached.timings)
+  );
+}
 function startCountdown() {
   const tick = () => {
     const next = nextPrayer();
@@ -96,6 +107,11 @@ async function loadPrayer(latitude, longitude, label) {
   const requestId = ++prayerRequestId;
   coords = { lat:latitude, lon:longitude, label };
   saveSettings();
+  timings = null;
+  clearInterval(window.zadPrayerTimer);
+  $("#nextName").textContent = "—";
+  $("#nextTime").textContent = "—";
+  $("#countdown").textContent = "—";
   $("#locationLabel").textContent = "الموقع: " + label;
   $("#prayerList").innerHTML = '<div class="loading">جارٍ جلب مواقيت الصلاة…</div>';
   try {
@@ -109,20 +125,25 @@ async function loadPrayer(latitude, longitude, label) {
     if (payload.code !== 200 || !payload.data || !hasValidPrayerTimings(payload.data.timings)) throw new Error("api");
     timings = payload.data.timings;
     localStorage.setItem("noor-last-times", JSON.stringify({
-      timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude
+      timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude,
+      method:$("#method").value, asr:$("#asr").value
     }));
     renderPrayer();
     startCountdown();
   } catch {
     if (requestId !== prayerRequestId) return;
     const cached = safeRead("noor-last-times", null);
-    if (cached && hasValidPrayerTimings(cached.timings)) {
+    if (isMatchingPrayerCache(cached, latitude, longitude)) {
       timings = cached.timings;
-      $("#locationLabel").textContent = "تعذر الاتصال؛ نعرض آخر مواقيت محفوظة بتاريخ " + String(cached.date || "سابق") + ".";
+      $("#locationLabel").textContent = "تعذر الاتصال؛ نعرض مواقيات اليوم المحفوظة لهذا الموقع.";
       renderPrayer();
       startCountdown();
     } else {
-      $("#prayerList").innerHTML = '<p class="hint">تعذر جلب المواقيت. تحقق من الاتصال أو اختر مدينتك يدوياً.</p>';
+      timings = null;
+      $("#nextName").textContent = "—";
+      $("#nextTime").textContent = "—";
+      $("#countdown").textContent = "—";
+      $("#prayerList").innerHTML = '<p class="hint">تعذر جلب مواقيت هذا الموقع. لا توجد مواقيت محفوظة مطابقة لليوم وطريقة الحساب المحددة.</p>';
     }
   }
 }
@@ -177,7 +198,7 @@ if (stored.coords && Number.isFinite(stored.coords.lat) && Number.isFinite(store
   loadPrayer(stored.coords.lat, stored.coords.lon, stored.coords.label || "الموقع المحفوظ");
 } else {
   const cached = safeRead("noor-last-times", null);
-  if (cached && hasValidPrayerTimings(cached.timings)) {
+  if (cached && cached.date === new Date().toDateString() && hasValidPrayerTimings(cached.timings)) {
     timings = cached.timings;
     $("#locationLabel").textContent = "آخر موقع محفوظ: " + (cached.label || "—") + " • جارٍ تحديث المواقيت";
     renderPrayer();
