@@ -18,7 +18,13 @@ function saveSettings() {
   localStorage.setItem("noor-settings", JSON.stringify(value));
   localStorage.setItem("zad-settings", JSON.stringify(value));
 }
-function dateKey() { return new Date().toLocaleDateString("en-CA"); }
+function dateKey() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
 function dateLabels() {
   const now = new Date();
   $("#gregorian").textContent = new Intl.DateTimeFormat("ar", { dateStyle:"medium" }).format(now);
@@ -75,7 +81,9 @@ function startCountdown() {
   clearInterval(window.zadPrayerTimer);
   window.zadPrayerTimer = setInterval(tick, 1000);
 }
+let prayerRequestId = 0;
 async function loadPrayer(latitude, longitude, label) {
+  const requestId = ++prayerRequestId;
   coords = { lat:latitude, lon:longitude, label };
   saveSettings();
   $("#locationLabel").textContent = "الموقع: " + label;
@@ -87,6 +95,7 @@ async function loadPrayer(latitude, longitude, label) {
     const response = await fetch(url);
     if (!response.ok) throw new Error("network");
     const payload = await response.json();
+    if (requestId !== prayerRequestId) return;
     if (payload.code !== 200 || !payload.data || !payload.data.timings) throw new Error("api");
     timings = payload.data.timings;
     localStorage.setItem("noor-last-times", JSON.stringify({
@@ -95,6 +104,7 @@ async function loadPrayer(latitude, longitude, label) {
     renderPrayer();
     startCountdown();
   } catch {
+    if (requestId !== prayerRequestId) return;
     const cached = safeRead("noor-last-times", null);
     if (cached && cached.timings) {
       timings = cached.timings;
