@@ -142,31 +142,39 @@ function useDefaultAdhanBlob(blob) {
   defaultAdhanUrl=blob?URL.createObjectURL(blob):null;
   if(defaultAdhanAudio.paused) defaultAdhanAudio.src=defaultAdhanUrl||DEFAULT_ADHAN_URL;
 }
-async function loadDefaultAdhan() {
-  try {
-    let blob=await readDefaultAdhanBlob();
-    if(!(blob instanceof Blob) || blob.size<=0 || blob.size>5*1024*1024) {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 15000);
-      let response;
-      try {
-        response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache",signal:controller.signal});
-      } finally {
-        window.clearTimeout(timeout);
+let defaultAdhanLoadPromise = null;
+function loadDefaultAdhan() {
+  if(defaultAdhanBlob) return Promise.resolve(true);
+  if(defaultAdhanLoadPromise) return defaultAdhanLoadPromise;
+  defaultAdhanLoadPromise = (async() => {
+    try {
+      let blob=await readDefaultAdhanBlob();
+      if(!(blob instanceof Blob) || blob.size<=0 || blob.size>5*1024*1024) {
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 15000);
+        let response;
+        try {
+          response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache",signal:controller.signal});
+        } finally {
+          window.clearTimeout(timeout);
+        }
+        if(!response.ok || response.type==="opaque") throw new Error("default-adhan-download-failed");
+        const downloaded=await response.blob();
+        if(downloaded.size<=0 || downloaded.size>5*1024*1024) throw new Error("default-adhan-invalid-size");
+        blob=new Blob([downloaded],{type:"audio/ogg"});
+        await saveDefaultAdhanBlob(blob);
       }
-      if(!response.ok || response.type==="opaque") throw new Error("default-adhan-download-failed");
-      const downloaded=await response.blob();
-      if(downloaded.size<=0 || downloaded.size>5*1024*1024) throw new Error("default-adhan-invalid-size");
-      blob=new Blob([downloaded],{type:"audio/ogg"});
-      await saveDefaultAdhanBlob(blob);
+      useDefaultAdhanBlob(blob);
+      return true;
+    } catch {
+      // Streaming remains available when the browser cannot cache the audio locally.
+      defaultAdhanAudio.src=DEFAULT_ADHAN_URL;
+      return false;
+    } finally {
+      defaultAdhanLoadPromise=null;
     }
-    useDefaultAdhanBlob(blob);
-    return true;
-  } catch {
-    // Streaming remains available when the browser cannot cache the audio locally.
-    defaultAdhanAudio.src=DEFAULT_ADHAN_URL;
-    return false;
-  }
+  })();
+  return defaultAdhanLoadPromise;
 }
 async function deleteAdhanBlob() {
   const db=await openAdhanDatabase();
