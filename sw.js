@@ -1,5 +1,50 @@
-const CACHE="noor-pwa-v4";const CORE=["./","./index.html","./style.css","./app.js","./manifest.json","./icon.svg"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith("noor-pwa-")&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;const u=new URL(e.request.url);if(u.origin!==location.origin)return;e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(x=>x.put(e.request,copy));return r}).catch(()=>caches.match("./index.html"))))});
-self.addEventListener("notificationclick",e=>{e.notification.close();e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{for(const c of list){if("focus"in c)return c.focus()}return clients.openWindow("./")}))});
+const CACHE = "zad-almuslim-pwa-v11";
+const CORE = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon.svg", "./icon-maskable.svg"];
+const OPTIONAL = ["./adhan-yasser-aldosari.mp3"];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then(async (cache) => {
+    await cache.addAll(CORE);
+    await Promise.all(OPTIONAL.map((url) => cache.add(url).catch(() => null)));
+  }).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => /^(noor-pwa-|zad-almuslim-pwa-)/.test(key) && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith((async () => {
+    const cached = await caches.match(event.request);
+    if (cached) return cached;
+    try {
+      const response = await fetch(event.request);
+      if (response.ok) {
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(event.request, response.clone());
+        } catch {
+          // A cache write failure must not turn a successful network response into an error.
+        }
+      }
+      return response;
+    } catch (error) {
+      if (event.request.mode === "navigate") {
+        return (await caches.match("./index.html")) || Response.error();
+      }
+      throw error;
+    }
+  })());
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type:"window", includeUncontrolled:true }).then((windows) => {
+    for (const client of windows) if ("focus" in client) return client.focus();
+    return self.clients.openWindow("./");
+  }));
+});

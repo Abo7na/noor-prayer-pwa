@@ -1,7 +1,7 @@
 {
-  "name": "نور - السبحة ومواقيت الصلاة والأذكار",
-  "short_name": "نور",
-  "description": "سبحة إلكترونية ومواقيت الصلاة والأذكار",
+  "name": "زاد المسلم - مواقيت الصلاة والأذكار",
+  "short_name": "زاد المسلم",
+  "description": "مواقيت الصلاة والأذكار اليومية",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -14,7 +14,13 @@
       "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }
