@@ -248,11 +248,9 @@ $("#removeAdhanFile").addEventListener("click",async()=>{
 });
 $("#testAdhan").addEventListener("click",async()=>{
   try{
-    if(!storedAdhanBlob){
-      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-      if(AudioContextClass){if(!adhanAudioContext)adhanAudioContext=new AudioContextClass();if(adhanAudioContext.state==="suspended")await adhanAudioContext.resume();}
-    }
-    await playPrayerAlert();
+    // Start HTMLAudio playback directly inside this user gesture for autoplay-policy compatibility.
+    const playback=playPrayerAlert();
+    await playback;
     adhanUnlocked=true;
     $("#adhanStatus").textContent=storedAdhanBlob?"يعمل تسجيل الأذان الشخصي.":"يعمل الأذان الافتراضي. سيُحفظ تلقائياً على هذا الجهاز عند توفر الاتصال.";
   }catch{$("#adhanStatus").textContent="تعذر تشغيل الأذان. تحقق من اتصال الإنترنت وإعدادات صوت الجهاز، ثم أعد التجربة.";}
