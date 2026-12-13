@@ -122,3 +122,7 @@ footer small{display:block;font-family:Tahoma,Arial,sans-serif;font-size:10px;ma
 .settings .adhan-master,.settings .adhan-prayers label{display:flex;align-items:center;gap:7px}
 .settings .adhan-master input,.settings .adhan-prayers input{width:auto;padding:0;margin:0}
 .settings .adhan-volume{width:100%;padding:0;border:0;background:transparent}
+
+.adhan-settings #adhanFile{display:block;width:100%;margin:8px 0;padding:9px;border:1px dashed #cbd8ce;border-radius:10px;background:#fbfcfa;font-size:12px}
+.adhan-settings #adhanFileStatus{display:block;margin:4px 0 10px}
+.adhan-actions button:disabled{opacity:.5;cursor:not-allowed}
