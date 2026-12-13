@@ -96,6 +96,7 @@ let adhanSettings = (() => {
   };
 })();
 let adhanAudioContext = null;
+let adhanUnlocked = false;
 let lastAdhanCheckMinute = "";
 function persistAdhanSettings() {
   localStorage.setItem("zad-adhan-settings", JSON.stringify(adhanSettings));
@@ -133,7 +134,7 @@ function playPrayerAlert() {
   start();
 }
 function checkPrayerAlerts() {
-  if (!adhanSettings.enabled || !timings) return;
+  if (!adhanSettings.enabled || !adhanUnlocked || !timings) return;
   const now = new Date();
   const minuteKey = dateKey() + "-" + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
   if (minuteKey === lastAdhanCheckMinute) return;
@@ -154,10 +155,15 @@ function checkPrayerAlerts() {
   localStorage.setItem(sentKey, "1");
   try {
     const result = playPrayerAlert();
-    if (result && typeof result.catch === "function") result.catch(() => {
-      $("#adhanStatus").textContent = "تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة التنبيه.";
+    if (result && typeof result.then === "function") result.then(() => {
+      localStorage.setItem(sentKey, "1");
+    }).catch(() => {
+      localStorage.removeItem(sentKey);
+      $("#adhanStatus").textContent = "تعذر تشغيل الصوت؛ اضغط تجربة التنبيه لفتح الصوت بعد تحديث التطبيق.";
     });
+    else localStorage.setItem(sentKey, "1");
   } catch {
+    localStorage.removeItem(sentKey);
     $("#adhanStatus").textContent = "هذا المتصفح لا يدعم الصوت المطلوب.";
   }
 }
@@ -169,12 +175,15 @@ $("#adhanEnabled").addEventListener("change", async () => {
       if (!AudioContextClass) throw new Error("unsupported");
       if (!adhanAudioContext) adhanAudioContext = new AudioContextClass();
       await adhanAudioContext.resume();
+      adhanUnlocked = true;
       $("#adhanStatus").textContent = "تم تفعيل التنبيه. جرّبه للتأكد من الصوت.";
     } catch {
       adhanSettings.enabled = false;
+      adhanUnlocked = false;
       $("#adhanStatus").textContent = "تعذر تفعيل الصوت في هذا المتصفح.";
     }
   } else {
+    adhanUnlocked = false;
     $("#adhanStatus").textContent = "التنبيه الصوتي متوقف.";
   }
   persistAdhanSettings();
@@ -197,7 +206,8 @@ $("#testAdhan").addEventListener("click", async () => {
       adhanAudioContext = new AudioContextClass();
     }
     await adhanAudioContext.resume();
-    playPrayerAlert();
+    adhanUnlocked = true;
+    await playPrayerAlert();
     $("#adhanStatus").textContent = "هذا تنبيه تجريبي قصير، وليس أذاناً كاملاً.";
   } catch {
     $("#adhanStatus").textContent = "تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";
