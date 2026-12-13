@@ -1,4 +1,4 @@
-const CACHE = "zad-almuslim-pwa-v1";
+const CACHE = "zad-almuslim-pwa-v2";
 const CORE = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
