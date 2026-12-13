@@ -201,7 +201,7 @@ $("#testAdhan").addEventListener("click",async()=>{
     await playPrayerAlert();adhanUnlocked=true;$("#adhanStatus").textContent=storedAdhanBlob?"يعمل ملف الأذان الذي اخترته.":"هذه نغمة تنبيه قصيرة وليست أذاناً كاملاً. يمكنك اختيار ملف أذان من جهازك.";
   }catch{$("#adhanStatus").textContent="تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";}
 });
-syncAdhanControls();loadSavedAdhan().then(syncAdhanControls);
+syncAdhanControls();loadSavedAdhan().then(() => { syncAdhanControls(); if (adhanSettings.enabled) $("#adhanStatus").textContent = "الإعداد محفوظ؛ اضغط تجربة الصوت لتفعيله في هذه الجلسة."; });
 
 let prayerScheduleDate = dateKey();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPrayerAlerts(); });
