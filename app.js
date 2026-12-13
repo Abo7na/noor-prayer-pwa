@@ -25,6 +25,38 @@ function dateKey() {
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
   return values.year + "-" + values.month + "-" + values.day;
 }
+let prayerTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+function isValidTimeZone(value) {
+  if (typeof value !== "string" || !value) return false;
+  try { new Intl.DateTimeFormat("en", { timeZone:value }); return true; }
+  catch { return false; }
+}
+function prayerDateKey(timeZone = prayerTimeZone) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone, year:"numeric", month:"2-digit", day:"2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+function prayerDateTime(dateKeyValue, timeValue, timeZone = prayerTimeZone) {
+  const [year, month, day] = dateKeyValue.split("-").map(Number);
+  const [hour, minute] = timeValue.split(":").map(Number);
+  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, 0, 0);
+  let result = desiredUtc;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone, year:"numeric", month:"2-digit", day:"2-digit",
+      hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+    }).formatToParts(new Date(result));
+    const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+    const representedUtc = Date.UTC(
+      Number(values.year), Number(values.month) - 1, Number(values.day),
+      Number(values.hour), Number(values.minute), Number(values.second)
+    );
+    result += desiredUtc - representedUtc;
+  }
+  return new Date(result);
+}
 function dateLabels() {
   const now = new Date();
   $("#gregorian").textContent = new Intl.DateTimeFormat("ar", { dateStyle:"medium" }).format(now);
@@ -59,29 +91,26 @@ function nextPrayer() {
   if (!timings) return null;
   const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
   const now = new Date();
+  const today = prayerDateKey();
   for (const key of order) {
-    const parts = cleanTime(timings[key]).split(":").map(Number);
-    if (parts.length !== 2 || parts.some(Number.isNaN)) continue;
-    const date = new Date();
-    date.setHours(parts[0], parts[1], 0, 0);
+    const time = cleanTime(timings[key]);
+    if (time === "—") continue;
+    const date = prayerDateTime(today, time);
     if (date > now) return { key, date };
   }
-  const parts = cleanTime(timings.Fajr).split(":").map(Number);
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  date.setHours(parts[0] || 0, parts[1] || 0, 0, 0);
-  return { key:"Fajr", date };
+  const [year, month, day] = today.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+  return { key:"Fajr", date:prayerDateTime(tomorrow, cleanTime(timings.Fajr)) };
 }
 function isMatchingPrayerCache(cached, latitude, longitude) {
-  return Boolean(
-    cached &&
-    Number(cached.lat) === Number(latitude) &&
-    Number(cached.lon) === Number(longitude) &&
-    cached.method === $("#method").value &&
-    cached.asr === $("#asr").value &&
-    cached.date === new Date().toDateString() &&
-    hasValidPrayerTimings(cached.timings)
-  );
+  if (!cached ||
+      Number(cached.lat) !== Number(latitude) ||
+      Number(cached.lon) !== Number(longitude) ||
+      cached.method !== $("#method").value ||
+      cached.asr !== $("#asr").value ||
+      !hasValidPrayerTimings(cached.timings)) return false;
+  const cachedZone = isValidTimeZone(cached.timeZone) ? cached.timeZone : prayerTimeZone;
+  return cached.date === prayerDateKey(cachedZone) || cached.date === new Date().toDateString();
 }
 
 const adhanDefaults = { enabled:false, volume:0.6, prayers:{ Fajr:true, Dhuhr:true, Asr:true, Maghrib:true, Isha:true } };
@@ -223,11 +252,15 @@ async function playPrayerAlert(){
 }
 async function checkPrayerAlerts(){
   if(!adhanSettings.enabled||!adhanUnlocked||!timings)return;
-  const now=new Date();
-  const eligible=["Fajr","Dhuhr","Asr","Maghrib","Isha"].find(key=>{
-    if(!adhanSettings.prayers[key])return false;const time=cleanTime(timings[key]);if(time==="—")return false;
-    const [hour,minute]=time.split(":").map(Number),prayerDate=new Date(now);prayerDate.setHours(hour,minute,0,0);
-    const delta=now.getTime()-prayerDate.getTime();return delta>=0&&delta<45000;
+  const now = new Date();
+  const today = prayerDateKey();
+  const eligible = ["Fajr","Dhuhr","Asr","Maghrib","Isha"].find((key) => {
+    if (!adhanSettings.prayers[key]) return false;
+    const time = cleanTime(timings[key]);
+    if (time === "—") return false;
+    const prayerDate = prayerDateTime(today, time);
+    const delta = now.getTime() - prayerDate.getTime();
+    return delta >= 0 && delta < 45000;
   });
   if(!eligible)return;
   const sentKey="zad-adhan-played-"+dateKey()+"-"+eligible;
@@ -289,12 +322,12 @@ window.addEventListener("online",async()=>{
   if(cached&&!storedAdhanBlob) $("#adhanFileStatus").textContent="تم حفظ الأذان الافتراضي على هذا الجهاز؛ أصبح متاحاً دون إنترنت.";
 });
 
-let prayerScheduleDate = dateKey();
+let prayerScheduleDate = prayerDateKey();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPrayerAlerts(); });
 function startCountdown() {
   const tick = () => {
-    if (dateKey() !== prayerScheduleDate) {
-      prayerScheduleDate = dateKey();
+    if (prayerDateKey() !== prayerScheduleDate) {
+      prayerScheduleDate = prayerDateKey();
       if (coords) loadPrayer(coords.lat, coords.lon, coords.label);
       return;
     }
@@ -338,9 +371,11 @@ async function loadPrayer(latitude, longitude, label) {
     if (requestId !== prayerRequestId) return;
     if (payload.code !== 200 || !payload.data || !hasValidPrayerTimings(payload.data.timings)) throw new Error("api");
     timings = payload.data.timings;
-    prayerScheduleDate = dateKey();
+    const apiTimeZone = payload.data.meta && payload.data.meta.timezone;
+    if (isValidTimeZone(apiTimeZone)) prayerTimeZone = apiTimeZone;
+    prayerScheduleDate = prayerDateKey();
     localStorage.setItem("noor-last-times", JSON.stringify({
-      timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude,
+      timings, date:prayerDateKey(), timeZone:prayerTimeZone, label, lat:latitude, lon:longitude,
       method:$("#method").value, asr:$("#asr").value
     }));
     renderPrayer();
@@ -349,6 +384,7 @@ async function loadPrayer(latitude, longitude, label) {
     if (requestId !== prayerRequestId) return;
     const cached = safeRead("noor-last-times", null);
     if (isMatchingPrayerCache(cached, latitude, longitude)) {
+      if (isValidTimeZone(cached.timeZone)) prayerTimeZone = cached.timeZone;
       timings = cached.timings;
       $("#locationLabel").textContent = "تعذر الاتصال؛ نعرض مواقيات اليوم المحفوظة لهذا الموقع.";
       renderPrayer();
@@ -415,7 +451,8 @@ if (stored.coords && Number.isFinite(stored.coords.lat) && Number.isFinite(store
   loadPrayer(stored.coords.lat, stored.coords.lon, stored.coords.label || "الموقع المحفوظ");
 } else {
   const cached = safeRead("noor-last-times", null);
-  if (cached && cached.date === new Date().toDateString() && hasValidPrayerTimings(cached.timings)) {
+  if (cached && (cached.date === new Date().toDateString() || cached.date === prayerDateKey(isValidTimeZone(cached.timeZone) ? cached.timeZone : prayerTimeZone)) && hasValidPrayerTimings(cached.timings)) {
+    if (isValidTimeZone(cached.timeZone)) prayerTimeZone = cached.timeZone;
     timings = cached.timings;
     $("#locationLabel").textContent = "آخر موقع محفوظ: " + (cached.label || "—") + " • جارٍ تحديث المواقيت";
     renderPrayer();
