@@ -1,5 +1,5 @@
-const CACHE = "zad-almuslim-pwa-v3";
-const CORE = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon.svg"];
+const CACHE = "zad-almuslim-pwa-v4";
+const CORE = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon.svg", "./icon-maskable.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
