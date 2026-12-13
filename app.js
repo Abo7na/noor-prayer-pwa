@@ -146,8 +146,15 @@ async function loadDefaultAdhan() {
   try {
     let blob=await readDefaultAdhanBlob();
     if(!(blob instanceof Blob) || blob.size<=0 || blob.size>5*1024*1024) {
-      const response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache"});
-      if(!response.ok) throw new Error("default-adhan-download-failed");
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 15000);
+      let response;
+      try {
+        response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache",signal:controller.signal});
+      } finally {
+        window.clearTimeout(timeout);
+      }
+      if(!response.ok || response.type==="opaque") throw new Error("default-adhan-download-failed");
       const downloaded=await response.blob();
       if(downloaded.size<=0 || downloaded.size>5*1024*1024) throw new Error("default-adhan-invalid-size");
       blob=new Blob([downloaded],{type:"audio/ogg"});
@@ -156,7 +163,7 @@ async function loadDefaultAdhan() {
     useDefaultAdhanBlob(blob);
     return true;
   } catch {
-    // Keep the Wikimedia audio URL as a streaming fallback if automatic local caching is unavailable.
+    // Streaming remains available when the browser cannot cache the audio locally.
     defaultAdhanAudio.src=DEFAULT_ADHAN_URL;
     return false;
   }
@@ -264,9 +271,14 @@ $("#testAdhan").addEventListener("click",async()=>{
 syncAdhanControls();
 loadSavedAdhan().then(async() => {
   syncAdhanControls();
-  await loadDefaultAdhan();
-  if(!storedAdhanBlob) $("#adhanFileStatus").textContent=defaultAdhanBlob?"الأذان الافتراضي محفوظ على هذا الجهاز ويعمل دون إنترنت.":"الأذان الافتراضي جاهز؛ سيُحفظ تلقائياً عند توفر الاتصال.";
+  const cached=await loadDefaultAdhan();
+  if(!storedAdhanBlob) $("#adhanFileStatus").textContent=cached?"الأذان الافتراضي محفوظ على هذا الجهاز ويعمل دون إنترنت.":"الأذان الافتراضي متاح عبر الإنترنت؛ سيُعاد تجهيز النسخة دون إنترنت عند عودة الاتصال.";
   if(adhanSettings.enabled) $("#adhanStatus").textContent="الإعداد محفوظ؛ اضغط تجربة الصوت لتفعيله في هذه الجلسة.";
+});
+window.addEventListener("online",async()=>{
+  if(defaultAdhanBlob) return;
+  const cached=await loadDefaultAdhan();
+  if(cached&&!storedAdhanBlob) $("#adhanFileStatus").textContent="تم حفظ الأذان الافتراضي على هذا الجهاز؛ أصبح متاحاً دون إنترنت.";
 });
 
 let prayerScheduleDate = dateKey();
