@@ -104,7 +104,8 @@ footer small{display:block;font-family:Tahoma,Arial,sans-serif;font-size:10px;ma
 
 .stage-finished .dhikr-restart{margin-top:14px;border:0;border-radius:30px;background:var(--green);color:#fff;padding:10px 18px;font-size:12px;font-weight:700}
 .stage-finished .dhikr-restart:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-\n
+
+
 .adhan-settings{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 .adhan-settings h4{margin:0 0 5px;color:var(--green);font-size:14px}
 .adhan-master,.adhan-prayers label{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink)}
