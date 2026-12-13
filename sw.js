@@ -21,8 +21,12 @@ self.addEventListener("fetch", (event) => {
     try {
       const response = await fetch(event.request);
       if (response.ok) {
-        const cache = await caches.open(CACHE);
-        event.waitUntil(cache.put(event.request, response.clone()));
+        try {
+          const cache = await caches.open(CACHE);
+          await cache.put(event.request, response.clone());
+        } catch {
+          // A cache write failure must not turn a successful network response into an error.
+        }
       }
       return response;
     } catch (error) {
