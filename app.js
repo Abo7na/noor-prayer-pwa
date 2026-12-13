@@ -204,8 +204,14 @@ $("#testAdhan").addEventListener("click", async () => {
   }
 });
 syncAdhanControls();
-\nfunction startCountdown() {
+\nlet prayerScheduleDate = dateKey();
+function startCountdown() {
   const tick = () => {
+    if (dateKey() !== prayerScheduleDate) {
+      prayerScheduleDate = dateKey();
+      if (coords) loadPrayer(coords.lat, coords.lon, coords.label);
+      return;
+    }
     const next = nextPrayer();
     if (!next) return;
     $("#nextName").textContent = prayerNames[next.key];
@@ -246,6 +252,7 @@ async function loadPrayer(latitude, longitude, label) {
     if (requestId !== prayerRequestId) return;
     if (payload.code !== 200 || !payload.data || !hasValidPrayerTimings(payload.data.timings)) throw new Error("api");
     timings = payload.data.timings;
+    prayerScheduleDate = dateKey();
     localStorage.setItem("noor-last-times", JSON.stringify({
       timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude,
       method:$("#method").value, asr:$("#asr").value
