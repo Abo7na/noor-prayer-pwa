@@ -10,7 +10,7 @@
       <stop offset="1" stop-color="#c69a4d"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
   <circle cx="256" cy="228" r="151" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="2"/>
   <path d="M346 91c-28-17-63-25-99-20 65 15 108 78 96 145-12 68-76 112-144 100 19 17 45 27 73 27 77 0 139-62 139-139 0-48-25-91-65-113z" fill="url(#gold)"/>
   <path d="M110 354h292v24H110z" fill="url(#gold)"/>
