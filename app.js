@@ -1,112 +1,337 @@
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const names={Fajr:"الفجر",Sunrise:"الشروق",Dhuhr:"الظهر",Asr:"العصر",Maghrib:"المغرب",Isha:"العشاء"};
-let coords=null,timings=null,currentKind="morning",deferredPrompt=null;
-const stored=JSON.parse(localStorage.getItem("noor-settings")||"{}");
-$("#method").value=stored.method||"3";$("#asr").value=stored.asr||"0";
-function saveSettings(){localStorage.setItem("noor-settings",JSON.stringify({method:$("#method").value,asr:$("#asr").value,coords}));}
-function dateKey(){return new Date().toLocaleDateString("en-CA")}
-function dateLabels(){const d=new Date();$("#gregorian").textContent=new Intl.DateTimeFormat("ar",{dateStyle:"medium"}).format(d);try{$("#hijri").textContent=new Intl.DateTimeFormat("ar-SA-u-ca-islamic",{day:"numeric",month:"long",year:"numeric"}).format(d)}catch{}}
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => [...document.querySelectorAll(selector)];
+const prayerNames = { Fajr:"الفجر", Sunrise:"الشروق", Dhuhr:"الظهر", Asr:"العصر", Maghrib:"المغرب", Isha:"العشاء" };
+const safeRead = (key, fallback) => {
+  try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; }
+  catch { return fallback; }
+};
+let coords = null;
+let timings = null;
+let currentKind = "morning";
+let deferredPrompt = null;
+const stored = safeRead("noor-settings", safeRead("zad-settings", {})) || {};
+$("#method").value = String(stored.method || "3");
+$("#asr").value = String(stored.asr || "0");
+
+function saveSettings() {
+  const value = { method: $("#method").value, asr: $("#asr").value, coords };
+  localStorage.setItem("noor-settings", JSON.stringify(value));
+  localStorage.setItem("zad-settings", JSON.stringify(value));
+}
+function dateKey() { return new Date().toLocaleDateString("en-CA"); }
+function dateLabels() {
+  const now = new Date();
+  $("#gregorian").textContent = new Intl.DateTimeFormat("ar", { dateStyle:"medium" }).format(now);
+  try { $("#hijri").textContent = new Intl.DateTimeFormat("ar-SA-u-ca-islamic", { day:"numeric", month:"long", year:"numeric" }).format(now); }
+  catch { $("#hijri").textContent = "التاريخ الهجري"; }
+}
 dateLabels();
-$$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.panel").forEach(x=>x.classList.remove("active"));b.classList.add("active");$("#"+b.dataset.tab).classList.add("active")});
-async function loadPrayer(lat,lon,label){
- coords={lat,lon,label};saveSettings();$("#locationLabel").textContent="الموقع: "+label;$("#prayerList").innerHTML='<div class="loading">جارٍ جلب مواقيت الصلاة…</div>';
- try{const url="https://api.aladhan.com/v1/timings/"+Math.floor(Date.now()/1000)+"?latitude="+lat+"&longitude="+lon+"&method="+$("#method").value+"&school="+$("#asr").value;
- const r=await fetch(url);if(!r.ok)throw Error("network");const j=await r.json();if(j.code!==200)throw Error("api");
- timings=j.data.timings;localStorage.setItem("noor-last-times",JSON.stringify({timings,date:new Date().toDateString(),label,lat,lon}));renderPrayer();startCountdown();
- }catch(e){const cached=JSON.parse(localStorage.getItem("noor-last-times")||"null");if(cached){timings=cached.timings;$("#prayerList").innerHTML='<p class="hint">تعذر الاتصال؛ نعرض آخر مواقيت محفوظة ('+cached.date+'). اتصل بالإنترنت للتحديث.</p>';renderPrayer()}else $("#prayerList").innerHTML='<p class="hint">تعذر جلب المواقيت. تحقق من الاتصال أو اختر مدينة.</p>'}
-}
-function renderPrayer(){if(!timings)return;const order=["Fajr","Sunrise","Dhuhr","Asr","Maghrib","Isha"];$("#prayerList").innerHTML=order.map(k=>'<div class="prayer-item" data-key="'+k+'"><span>'+names[k]+'</span><b>'+cleanTime(timings[k])+'</b></div>').join("")}
-function cleanTime(t){return (t||"—").split(" ")[0]}
-function nextPrayer(){if(!timings)return null;const order=["Fajr","Dhuhr","Asr","Maghrib","Isha"],now=new Date();for(const k of order){const p=cleanTime(timings[k]).split(":").map(Number),d=new Date();d.setHours(p[0],p[1],0,0);if(d>now)return {k,d}}const p=cleanTime(timings.Fajr).split(":").map(Number),d=new Date();d.setDate(d.getDate()+1);d.setHours(p[0],p[1],0,0);return {k:"Fajr",d}}
-function startCountdown(){function tick(){const n=nextPrayer();if(!n)return;$("#nextName").textContent=names[n.k];$("#nextTime").textContent="موعدها "+cleanTime(timings[n.k]);const ms=n.d-new Date(),hh=Math.floor(ms/36e5),mm=Math.floor(ms%36e5/6e4),ss=Math.floor(ms%6e4/1e3);$("#countdown").textContent=[hh,mm,ss].map(x=>String(x).padStart(2,"0")).join(":");$$(".prayer-item").forEach(x=>x.classList.toggle("next",x.dataset.key===n.k))}tick();clearInterval(window.noorTimer);window.noorTimer=setInterval(tick,1000)}
-function locate(){if(navigator.geolocation){navigator.geolocation.getCurrentPosition(p=>loadPrayer(p.coords.latitude,p.coords.longitude,"موقعك الحالي"),()=>{$("#locationLabel").textContent="لم يُسمح بالوصول للموقع؛ أدخل مدينتك أدناه."},{enableHighAccuracy:false,timeout:10000,maximumAge:3600000})}else $("#locationLabel").textContent="المتصفح لا يدعم تحديد الموقع؛ أدخل مدينتك."}
-async function citySearch(city){$("#locationLabel").textContent="جارٍ البحث عن المدينة…";try{const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q="+encodeURIComponent(city),r=await fetch(u,{headers:{"Accept-Language":"ar"}}),a=await r.json();if(!a.length)throw Error();await loadPrayer(Number(a[0].lat),Number(a[0].lon),a[0].display_name.split(",").slice(0,2).join(","))}catch{$("#locationLabel").textContent="لم نعثر على المدينة. جرّب كتابة المدينة مع الدولة."}}
-$("#cityBtn").onclick=()=>{const v=$("#cityInput").value.trim();if(v)citySearch(v)};
-$("#refresh").onclick=()=>coords?loadPrayer(coords.lat,coords.lon,coords.label):locate();
-$("#method").onchange=()=>{saveSettings();if(coords)loadPrayer(coords.lat,coords.lon,coords.label)};
-$("#asr").onchange=()=>{saveSettings();if(coords)loadPrayer(coords.lat,coords.lon,coords.label)};
-if(stored.coords){coords=stored.coords;loadPrayer(coords.lat,coords.lon,coords.label)}else locate();
 
-let count=Number(localStorage.getItem("noor-tasbih")||0),phrase="سبحان الله";$("#counter").textContent=count;
-function add(){count++;$("#counter").textContent=count;localStorage.setItem("noor-tasbih",count)}
-$("#bead").onclick=add;$("#resetTasbih").onclick=()=>{if(confirm("هل تريد تصفير عداد التسبيح؟")){count=0;$("#counter").textContent=0;localStorage.setItem("noor-tasbih",0)}};
-$$("[data-phrase]").forEach(b=>b.onclick=()=>{phrase=b.dataset.phrase;$("#phrase").textContent=phrase});
+$$(".tab").forEach((button) => button.addEventListener("click", () => {
+  $$(".tab, .panel").forEach((element) => element.classList.remove("active"));
+  button.classList.add("active");
+  $("#" + button.dataset.tab).classList.add("active");
+}));
 
-const adhkar={
-morning:[
-["أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ.","مرة واحدة","مسلم",1],
-["اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.","مرة واحدة","أبو داود والترمذي",1],
-["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.","100 مرة","مسلم",100],
-["قُلْ هُوَ اللَّهُ أَحَدٌ، قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، قُلْ أَعُوذُ بِرَبِّ النَّاسِ.","كل سورة 3 مرات","أبو داود والترمذي",3],
-["اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ.","مرة واحدة","أبو داود",1]
-],
-evening:[
-["أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.","مرة واحدة","مسلم",1],
-["اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.","مرة واحدة","أبو داود والترمذي",1],
-["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.","100 مرة","مسلم",100],
-["قُلْ هُوَ اللَّهُ أَحَدٌ، قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، قُلْ أَعُوذُ بِرَبِّ النَّاسِ.","كل سورة 3 مرات","أبو داود والترمذي",3],
-["أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.","3 مرات","مسلم",3]
-],
-prayer:[
-["أَسْتَغْفِرُ اللَّهَ.","3 مرات","مسلم",3],
-["اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.","مرة واحدة","مسلم",1],
-["سُبْحَانَ اللَّهِ.","33 مرة","مسلم",33],
-["الْحَمْدُ لِلَّهِ.","33 مرة","مسلم",33],
-["اللَّهُ أَكْبَرُ.","33 مرة","مسلم",33],
-["لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.","مرة واحدة لإتمام المئة","مسلم",1],
-["آيَةُ الْكُرْسِيِّ: اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...","مرة واحدة","النسائي في عمل اليوم والليلة",1]
-]};
-let prayerSession="Fajr";
-const sessionSelect=$("#prayerSession");
-if(sessionSelect)sessionSelect.onchange=()=>{prayerSession=sessionSelect.value;renderAdhkar()};
-function adhkarSessionKey(){return "noor-adhkar-progress-"+dateKey()+"-"+currentKind+(currentKind==="prayer"?"-"+prayerSession:"")}
-function getProgress(){
- const raw=JSON.parse(localStorage.getItem(adhkarSessionKey())||"{}");
- // Migrate counts saved by the previous version without losing progress.
- return raw&&raw.counts&&raw.done?raw:{counts:raw||{},done:{}};
+function cleanTime(value) { return (value || "—").split(" ")[0]; }
+function renderPrayer() {
+  if (!timings) return;
+  const order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+  $("#prayerList").innerHTML = order.map((key) =>
+    '<div class="prayer-item" data-key="' + key + '"><span>' + prayerNames[key] + '</span><b>' + cleanTime(timings[key]) + '</b></div>'
+  ).join("");
 }
-function setProgress(p){localStorage.setItem(adhkarSessionKey(),JSON.stringify(p))}
-function renderAdhkar(){
- const arr=adhkar[currentKind],progress=getProgress();
- const doneCount=arr.reduce((n,_,i)=>n+(progress.done[i]?1:0),0);
- const prayerMode=currentKind==="prayer";
- const activeIndex=prayerMode?arr.findIndex((_,i)=>!progress.done[i]):-1;
- const indices=prayerMode?(activeIndex<0?[]:[activeIndex]):arr.map((_,i)=>i);
- if(prayerMode){
-  const allDone=activeIndex<0;
-  $("#adhkarList").innerHTML='<div class="stage-head"><span>مراحل أذكار الصلاة</span><strong>'+(allDone?arr.length:activeIndex+1)+' / '+arr.length+'</strong><div class="stage-track"><span style="width:'+Math.round(doneCount/arr.length*100)+'%"></span></div><small>'+doneCount+' من '+arr.length+' مراحل مكتملة</small></div>'+(allDone?'<article class="stage-finished"><strong>أتممت أذكار هذه الصلاة</strong><p>تقبّل الله منك، يمكنك اختيار صلاة أخرى لبدء جلسة جديدة.</p></article>':renderDhikrCard(activeIndex,arr[activeIndex],progress,true));
- }else{
-  $("#adhkarList").innerHTML=indices.map(i=>renderDhikrCard(i,arr[i],progress,false)).join("");
- }
- $$(".dhikr-bead").forEach(b=>b.onclick=()=>{
-  const i=Number(b.dataset.i),p=getProgress(),target=arr[i][3]||1;
-  if(p.done[i]||Number(p.counts[i]||0)>=target)return;
-  p.counts[i]=Math.min(target,Number(p.counts[i]||0)+1);setProgress(p);renderAdhkar();
- });
- $$(".dhikr-complete").forEach(b=>b.onclick=()=>{
-  const i=Number(b.dataset.complete),p=getProgress(),target=arr[i][3]||1;
-  if(p.done[i]||Number(p.counts[i]||0)<target)return;
-  p.done[i]=true;setProgress(p);renderAdhkar();
- });
+function nextPrayer() {
+  if (!timings) return null;
+  const order = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+  const now = new Date();
+  for (const key of order) {
+    const parts = cleanTime(timings[key]).split(":").map(Number);
+    if (parts.length !== 2 || parts.some(Number.isNaN)) continue;
+    const date = new Date();
+    date.setHours(parts[0], parts[1], 0, 0);
+    if (date > now) return { key, date };
+  }
+  const parts = cleanTime(timings.Fajr).split(":").map(Number);
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(parts[0] || 0, parts[1] || 0, 0, 0);
+  return { key:"Fajr", date };
 }
-function renderDhikrCard(i,x,progress,stage){
- const target=x[3]||1,n=Math.min(Number(progress.counts[i]||0),target),done=Boolean(progress.done[i]),countReached=n>=target;
- return '<article class="dhikr '+(done?'is-complete':'')+(stage?' dhikr-stage':'')+'"><p>'+x[0]+'</p><span class="source">المصدر: '+x[2]+'</span><div class="dhikr-counter"><div class="dhikr-count"><strong>'+n+'</strong><span> / '+target+'</span><small>العدد المطلوب: '+x[1]+'</small></div>'+(done?'<div class="dhikr-locked">تم الإنجاز ✓</div>':'<button class="dhikr-bead" data-i="'+i+'" '+(countReached?'disabled':'')+' aria-label="السبحة: زيادة عدّ الذكر"><span class="bead-mark">●</span><b>'+(countReached?'اكتمل العد':'سبّح')+'</b><small>اضغط للعدّ</small></button>')+'</div><div class="dhikr-progress"><span style="width:'+Math.round(n/target*100)+'%"></span></div><div class="dhikr-bottom"><small>'+(done?'تم تثبيت الإنجاز':countReached?'اكتمل العدد؛ ثبّت الإنجاز للانتقال':'استخدم السبحة لإتمام العدد')+'</small>'+(done?'<span class="locked-status done">منجز ✓</span>':'<button class="dhikr-complete" data-complete="'+i+'" '+(!countReached?'disabled':'')+'>'+(countReached?(stage?'إنهاء المرحلة والانتقال':'تأكيد الإنجاز'):'أكمل العد أولاً')+'</button>')+'</div></article>';
+function startCountdown() {
+  const tick = () => {
+    const next = nextPrayer();
+    if (!next) return;
+    $("#nextName").textContent = prayerNames[next.key];
+    $("#nextTime").textContent = "موعدها " + cleanTime(timings[next.key]);
+    const remaining = Math.max(0, next.date - new Date());
+    const hours = Math.floor(remaining / 3600000);
+    const minutes = Math.floor((remaining % 3600000) / 60000);
+    const seconds = Math.floor((remaining % 60000) / 1000);
+    $("#countdown").textContent = [hours, minutes, seconds].map((n) => String(n).padStart(2, "0")).join(":");
+    $$(".prayer-item").forEach((item) => item.classList.toggle("next", item.dataset.key === next.key));
+  };
+  tick();
+  clearInterval(window.zadPrayerTimer);
+  window.zadPrayerTimer = setInterval(tick, 1000);
 }
-$$("[data-kind]").forEach(b=>b.onclick=()=>{$$("[data-kind]").forEach(x=>x.classList.remove("active"));b.classList.add("active");currentKind=b.dataset.kind;if(sessionSelect)sessionSelect.hidden=currentKind!=="prayer";renderAdhkar()});
-if(sessionSelect)sessionSelect.hidden=true;
+async function loadPrayer(latitude, longitude, label) {
+  coords = { lat:latitude, lon:longitude, label };
+  saveSettings();
+  $("#locationLabel").textContent = "الموقع: " + label;
+  $("#prayerList").innerHTML = '<div class="loading">جارٍ جلب مواقيت الصلاة…</div>';
+  try {
+    const url = "https://api.aladhan.com/v1/timings/" + Math.floor(Date.now() / 1000) +
+      "?latitude=" + encodeURIComponent(latitude) + "&longitude=" + encodeURIComponent(longitude) +
+      "&method=" + encodeURIComponent($("#method").value) + "&school=" + encodeURIComponent($("#asr").value);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("network");
+    const payload = await response.json();
+    if (payload.code !== 200 || !payload.data || !payload.data.timings) throw new Error("api");
+    timings = payload.data.timings;
+    localStorage.setItem("noor-last-times", JSON.stringify({
+      timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude
+    }));
+    renderPrayer();
+    startCountdown();
+  } catch {
+    const cached = safeRead("noor-last-times", null);
+    if (cached && cached.timings) {
+      timings = cached.timings;
+      $("#prayerList").innerHTML = '<p class="hint stale-note">تعذر الاتصال؛ هذه آخر مواقيت محفوظة بتاريخ ' +
+        String(cached.date || "سابق") + '. اتصل بالإنترنت للتحديث.</p>';
+      renderPrayer();
+      startCountdown();
+    } else {
+      $("#prayerList").innerHTML = '<p class="hint">تعذر جلب المواقيت. تحقق من الاتصال أو اختر مدينتك يدوياً.</p>';
+    }
+  }
+}
+function locate() {
+  if (!navigator.geolocation) {
+    $("#locationLabel").textContent = "تعذر تحديد الموقع تلقائياً؛ أدخل مدينتك.";
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (position) => loadPrayer(position.coords.latitude, position.coords.longitude, "موقعك الحالي"),
+    () => { $("#locationLabel").textContent = "لم يُسمح بالوصول للموقع؛ أدخل مدينتك أدناه."; },
+    { enableHighAccuracy:false, timeout:10000, maximumAge:3600000 }
+  );
+}
+async function citySearch(city) {
+  $("#locationLabel").textContent = "جارٍ البحث عن المدينة…";
+  try {
+    const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(city);
+    const response = await fetch(url, { headers:{ "Accept-Language":"ar" } });
+    if (!response.ok) throw new Error("network");
+    const results = await response.json();
+    if (!results.length) throw new Error("not-found");
+    const place = results[0];
+    await loadPrayer(Number(place.lat), Number(place.lon), place.display_name.split(",").slice(0, 2).join(","));
+  } catch {
+    $("#locationLabel").textContent = "لم نعثر على المدينة. اكتب اسم المدينة مع الدولة.";
+  }
+}
+$("#cityBtn").addEventListener("click", () => {
+  const city = $("#cityInput").value.trim();
+  if (city) citySearch(city);
+});
+$("#cityInput").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") $("#cityBtn").click();
+});
+$("#refresh").addEventListener("click", () => coords ? loadPrayer(coords.lat, coords.lon, coords.label) : locate());
+["method", "asr"].forEach((id) => $("#" + id).addEventListener("change", () => {
+  saveSettings();
+  if (coords) loadPrayer(coords.lat, coords.lon, coords.label);
+}));
+if (stored.coords && Number.isFinite(stored.coords.lat) && Number.isFinite(stored.coords.lon)) {
+  loadPrayer(stored.coords.lat, stored.coords.lon, stored.coords.label || "الموقع المحفوظ");
+} else {
+  const cached = safeRead("noor-last-times", null);
+  if (cached && cached.timings) {
+    timings = cached.timings;
+    $("#locationLabel").textContent = "آخر موقع محفوظ: " + (cached.label || "—") + " • جارٍ تحديث المواقيت";
+    renderPrayer();
+    startCountdown();
+  }
+  locate();
+}
+
+const adhkar = {
+  morning: [
+    ["أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ. رَبِّ أَسْأَلُكَ خَيْرَ مَا فِي هَذَا الْيَوْمِ وَخَيْرَ مَا بَعْدَهُ، وَأَعُوذُ بِكَ مِنْ شَرِّ مَا فِي هَذَا الْيَوْمِ وَشَرِّ مَا بَعْدَهُ.", "مرة واحدة", "مسلم", 1],
+    ["اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ النُّشُورُ.", "مرة واحدة", "أبو داود والترمذي", 1],
+    ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.", "100 مرة", "مسلم", 100],
+    ["قُلْ هُوَ اللَّهُ أَحَدٌ، قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، قُلْ أَعُوذُ بِرَبِّ النَّاسِ.", "كل سورة 3 مرات", "أبو داود والترمذي", 3],
+    ["اللَّهُمَّ إِنِّي أَسْأَلُكَ الْعَفْوَ وَالْعَافِيَةَ فِي الدُّنْيَا وَالْآخِرَةِ.", "مرة واحدة", "أبو داود", 1]
+  ],
+  evening: [
+    ["أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ، وَالْحَمْدُ لِلَّهِ، لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", "مرة واحدة", "مسلم", 1],
+    ["اللَّهُمَّ بِكَ أَمْسَيْنَا، وَبِكَ أَصْبَحْنَا، وَبِكَ نَحْيَا، وَبِكَ نَمُوتُ، وَإِلَيْكَ الْمَصِيرُ.", "مرة واحدة", "أبو داود والترمذي", 1],
+    ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.", "100 مرة", "مسلم", 100],
+    ["قُلْ هُوَ اللَّهُ أَحَدٌ، قُلْ أَعُوذُ بِرَبِّ الْفَلَقِ، قُلْ أَعُوذُ بِرَبِّ النَّاسِ.", "كل سورة 3 مرات", "أبو داود والترمذي", 3],
+    ["أَعُوذُ بِكَلِمَاتِ اللَّهِ التَّامَّاتِ مِنْ شَرِّ مَا خَلَقَ.", "3 مرات", "مسلم", 3]
+  ],
+  prayer: [
+    ["أَسْتَغْفِرُ اللَّهَ.", "3 مرات", "مسلم", 3],
+    ["اللَّهُمَّ أَنْتَ السَّلَامُ وَمِنْكَ السَّلَامُ، تَبَارَكْتَ يَا ذَا الْجَلَالِ وَالْإِكْرَامِ.", "مرة واحدة", "مسلم", 1],
+    ["سُبْحَانَ اللَّهِ.", "33 مرة", "مسلم", 33],
+    ["الْحَمْدُ لِلَّهِ.", "33 مرة", "مسلم", 33],
+    ["اللَّهُ أَكْبَرُ.", "33 مرة", "مسلم", 33],
+    ["لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.", "مرة واحدة لإتمام المئة", "مسلم", 1],
+    ["آيَةُ الْكُرْسِيِّ: اللَّهُ لَا إِلَهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ...", "مرة واحدة", "النسائي في عمل اليوم والليلة", 1]
+  ]
+};
+
+let prayerSession = "Fajr";
+const sessionSelect = $("#prayerSession");
+sessionSelect.addEventListener("change", () => { prayerSession = sessionSelect.value; renderAdhkar(); });
+function adhkarSessionKey() {
+  return "noor-adhkar-progress-" + dateKey() + "-" + currentKind + (currentKind === "prayer" ? "-" + prayerSession : "");
+}
+function getProgress() {
+  const raw = safeRead(adhkarSessionKey(), {});
+  return raw && raw.counts && raw.done ? raw : { counts:raw || {}, done:{} };
+}
+function setProgress(progress) { localStorage.setItem(adhkarSessionKey(), JSON.stringify(progress)); }
+function renderDhikrCard(index, item, progress, stage) {
+  const target = item[3] || 1;
+  const count = Math.min(Number(progress.counts[index] || 0), target);
+  const done = Boolean(progress.done[index]);
+  const reached = count >= target;
+  return '<article class="dhikr ' + (done ? "is-complete " : "") + (stage ? "dhikr-stage" : "") + '">' +
+    '<p>' + item[0] + '</p><span class="source">المصدر: ' + item[2] + '</span>' +
+    '<div class="dhikr-counter"><div class="dhikr-count"><strong>' + count + '</strong><span> / ' + target + '</span><small>العدد المطلوب: ' + item[1] + '</small></div>' +
+    (done ? '<div class="dhikr-locked">تم الإنجاز ✓</div>' :
+      '<button class="dhikr-bead" type="button" data-i="' + index + '" ' + (reached ? "disabled" : "") + ' aria-label="زيادة عدّ الذكر"><span class="bead-mark">●</span><b>' + (reached ? "اكتمل العد" : "سبّح") + '</b><small>اضغط للعدّ</small></button>') +
+    '</div><div class="dhikr-progress"><span style="width:' + Math.round(count / target * 100) + '%"></span></div>' +
+    '<div class="dhikr-bottom"><small>' + (done ? "تم تثبيت الإنجاز" : reached ? "اكتمل العدد؛ ثبّت الإنجاز" : "استخدم العداد لإتمام العدد") + '</small>' +
+    (done ? '<span class="locked-status done">منجز ✓</span>' :
+      '<button class="dhikr-complete" type="button" data-complete="' + index + '" ' + (!reached ? "disabled" : "") + '>' + (reached ? (stage ? "إنهاء المرحلة والانتقال" : "تأكيد الإنجاز") : "أكمل العد أولاً") + '</button>') +
+    '</div></article>';
+}
+function renderAdhkar() {
+  const items = adhkar[currentKind];
+  const progress = getProgress();
+  const completed = items.reduce((total, item, index) => total + (progress.done[index] ? 1 : 0), 0);
+  const prayerMode = currentKind === "prayer";
+  const activeIndex = prayerMode ? items.findIndex((item, index) => !progress.done[index]) : -1;
+  if (prayerMode) {
+    const finished = activeIndex < 0;
+    $("#adhkarList").innerHTML =
+      '<div class="stage-head"><span>مراحل أذكار الصلاة</span><strong>' + (finished ? items.length : activeIndex + 1) + ' / ' + items.length + '</strong>' +
+      '<div class="stage-track"><span style="width:' + Math.round(completed / items.length * 100) + '%"></span></div>' +
+      '<small>' + completed + ' من ' + items.length + ' مراحل مكتملة</small></div>' +
+      (finished ? '<article class="stage-finished"><strong>أتممت أذكار هذه الصلاة</strong><p>تقبّل الله منك. اختر صلاة أخرى لبدء جلسة جديدة.</p></article>' :
+        renderDhikrCard(activeIndex, items[activeIndex], progress, true));
+  } else {
+    $("#adhkarList").innerHTML = items.map((item, index) => renderDhikrCard(index, item, progress, false)).join("");
+  }
+  $$(".dhikr-bead").forEach((button) => button.addEventListener("click", () => {
+    const index = Number(button.dataset.i);
+    const latest = getProgress();
+    const target = items[index][3] || 1;
+    if (latest.done[index] || Number(latest.counts[index] || 0) >= target) return;
+    latest.counts[index] = Math.min(target, Number(latest.counts[index] || 0) + 1);
+    setProgress(latest);
+    renderAdhkar();
+  }));
+  $$(".dhikr-complete").forEach((button) => button.addEventListener("click", () => {
+    const index = Number(button.dataset.complete);
+    const latest = getProgress();
+    const target = items[index][3] || 1;
+    if (latest.done[index] || Number(latest.counts[index] || 0) < target) return;
+    latest.done[index] = true;
+    setProgress(latest);
+    renderAdhkar();
+  }));
+}
+$$("[data-kind]").forEach((button) => button.addEventListener("click", () => {
+  $$("[data-kind]").forEach((item) => item.classList.remove("active"));
+  button.classList.add("active");
+  currentKind = button.dataset.kind;
+  $("#prayerSessionWrap").hidden = currentKind !== "prayer";
+  renderAdhkar();
+}));
 renderAdhkar();
 
-const reminderDefaults={morning:"07:00",evening:"17:00",enabledMorning:true,enabledEvening:true};
-let reminderSettings=Object.assign({},reminderDefaults,JSON.parse(localStorage.getItem("noor-reminders")||"{}"));
-$("#morningReminderTime").value=reminderSettings.morning;$("#eveningReminderTime").value=reminderSettings.evening;
-$("#morningReminderEnabled").checked=reminderSettings.enabledMorning;$("#eveningReminderEnabled").checked=reminderSettings.enabledEvening;
-function saveReminders(){reminderSettings={morning:$("#morningReminderTime").value,evening:$("#eveningReminderTime").value,enabledMorning:$("#morningReminderEnabled").checked,enabledEvening:$("#eveningReminderEnabled").checked};localStorage.setItem("noor-reminders",JSON.stringify(reminderSettings));}
-["morningReminderTime","eveningReminderTime","morningReminderEnabled","eveningReminderEnabled"].forEach(id=>$("#"+id).addEventListener("change",saveReminders));
-$("#enableNotifications").onclick=async()=>{if(!("Notification"in window)){alert("هذا المتصفح لا يدعم إشعارات الويب.");return}if(!("serviceWorker"in navigator)){alert("الإشعارات غير متاحة في هذا المتصفح.");return}const permission=await Notification.requestPermission();$("#notificationStatus").textContent=permission==="granted"?"الإشعارات مفعّلة على هذا الجهاز.":"لم يتم السماح بالإشعارات.";if(permission==="granted"){const reg=await navigator.serviceWorker.ready;reg.showNotification("نور",{body:"تم تفعيل تذكيرات الأذكار. ستعمل التذكيرات عندما يكون التطبيق مفتوحاً.",icon:"./icon.svg",tag:"noor-enabled"})}};
-async function checkReminders(){if(!("Notification"in window)||Notification.permission!=="granted"||!("serviceWorker"in navigator))return;const now=new Date(),hhmm=String(now.getHours()).padStart(2,"0")+":"+String(now.getMinutes()).padStart(2,"0"),key=dateKey();for(const item of [{kind:"morning",time:reminderSettings.morning,enabled:reminderSettings.enabledMorning,label:"حان وقت أذكار الصباح"},{kind:"evening",time:reminderSettings.evening,enabled:reminderSettings.enabledEvening,label:"حان وقت أذكار المساء"}]){const sent="noor-reminder-sent-"+key+"-"+item.kind;if(item.enabled&&item.time===hhmm&&!localStorage.getItem(sent)){localStorage.setItem(sent,"1");const reg=await navigator.serviceWorker.ready;reg.showNotification("نور – تذكير بالذكر",{body:item.label+"، افتح التطبيق لقراءتها.",icon:"./icon.svg",tag:"noor-"+item.kind})}}}
-setInterval(checkReminders,20000);checkReminders();
+const reminderDefaults = { morning:"07:00", evening:"17:00", enabledMorning:true, enabledEvening:true };
+let reminderSettings = Object.assign({}, reminderDefaults, safeRead("noor-reminders", safeRead("zad-reminders", {})) || {});
+$("#morningReminderTime").value = reminderSettings.morning;
+$("#eveningReminderTime").value = reminderSettings.evening;
+$("#morningReminderEnabled").checked = Boolean(reminderSettings.enabledMorning);
+$("#eveningReminderEnabled").checked = Boolean(reminderSettings.enabledEvening);
+function saveReminders() {
+  reminderSettings = {
+    morning:$("#morningReminderTime").value || "07:00",
+    evening:$("#eveningReminderTime").value || "17:00",
+    enabledMorning:$("#morningReminderEnabled").checked,
+    enabledEvening:$("#eveningReminderEnabled").checked
+  };
+  localStorage.setItem("noor-reminders", JSON.stringify(reminderSettings));
+  localStorage.setItem("zad-reminders", JSON.stringify(reminderSettings));
+}
+["morningReminderTime", "eveningReminderTime", "morningReminderEnabled", "eveningReminderEnabled"].forEach((id) =>
+  $("#" + id).addEventListener("change", saveReminders)
+);
+$("#enableNotifications").addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    $("#notificationStatus").textContent = "هذا المتصفح لا يدعم الإشعارات.";
+    return;
+  }
+  if (!("serviceWorker" in navigator)) {
+    $("#notificationStatus").textContent = "الإشعارات غير متاحة في هذا المتصفح.";
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  $("#notificationStatus").textContent = permission === "granted" ? "تم السماح بالإشعارات على هذا الجهاز." : "لم يتم السماح بالإشعارات.";
+  if (permission === "granted") {
+    const registration = await navigator.serviceWorker.ready;
+    registration.showNotification("زاد المسلم", {
+      body:"تم تفعيل تذكيرات الأذكار. ستعمل عند بقاء التطبيق مفتوحاً.",
+      icon:"./icon.svg", tag:"zad-enabled"
+    });
+  }
+});
+async function checkReminders() {
+  if (!("Notification" in window) || Notification.permission !== "granted" || !("serviceWorker" in navigator)) return;
+  const now = new Date();
+  const currentTime = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const key = dateKey();
+  const items = [
+    { kind:"morning", time:reminderSettings.morning, enabled:reminderSettings.enabledMorning, label:"حان وقت أذكار الصباح" },
+    { kind:"evening", time:reminderSettings.evening, enabled:reminderSettings.enabledEvening, label:"حان وقت أذكار المساء" }
+  ];
+  for (const item of items) {
+    const sentKey = "zad-reminder-sent-" + key + "-" + item.kind;
+    if (item.enabled && item.time === currentTime && !localStorage.getItem(sentKey)) {
+      localStorage.setItem(sentKey, "1");
+      const registration = await navigator.serviceWorker.ready;
+      registration.showNotification("زاد المسلم", {
+        body:item.label + "، افتح التطبيق لقراءتها.",
+        icon:"./icon.svg", tag:"zad-" + item.kind
+      });
+    }
+  }
+}
+window.setInterval(checkReminders, 20000);
+checkReminders();
 
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#installBtn").hidden=false});
-$("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}else alert("من قائمة المتصفح اختر: إضافة إلى الشاشة الرئيسية")};
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredPrompt = event;
+  $("#installBtn").hidden = false;
+});
+$("#installBtn").addEventListener("click", async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $("#installBtn").hidden = true;
+  } else {
+    alert("من قائمة المتصفح اختر: إضافة إلى الشاشة الرئيسية");
+  }
+});
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
