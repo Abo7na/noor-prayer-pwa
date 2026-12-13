@@ -44,8 +44,12 @@ function cleanTime(value) {
   const match = candidate.match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
   return match ? match[1].padStart(2, "0") + ":" + match[2] : "—";
 }
+function hasValidPrayerTimings(value) {
+  const required = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
+  return Boolean(value && required.every((key) => cleanTime(value[key]) !== "—"));
+}
 function renderPrayer() {
-  if (!timings) return;
+  if (!hasValidPrayerTimings(timings)) return;
   const order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
   $("#prayerList").innerHTML = order.map((key) =>
     '<div class="prayer-item" data-key="' + key + '"><span>' + prayerNames[key] + '</span><b>' + cleanTime(timings[key]) + '</b></div>'
@@ -86,7 +90,9 @@ function startCountdown() {
   window.zadPrayerTimer = setInterval(tick, 1000);
 }
 let prayerRequestId = 0;
+let locationIntentId = 0;
 async function loadPrayer(latitude, longitude, label) {
+  locationIntentId++;
   const requestId = ++prayerRequestId;
   coords = { lat:latitude, lon:longitude, label };
   saveSettings();
@@ -100,7 +106,7 @@ async function loadPrayer(latitude, longitude, label) {
     if (!response.ok) throw new Error("network");
     const payload = await response.json();
     if (requestId !== prayerRequestId) return;
-    if (payload.code !== 200 || !payload.data || !payload.data.timings) throw new Error("api");
+    if (payload.code !== 200 || !payload.data || !hasValidPrayerTimings(payload.data.timings)) throw new Error("api");
     timings = payload.data.timings;
     localStorage.setItem("noor-last-times", JSON.stringify({
       timings, date:new Date().toDateString(), label, lat:latitude, lon:longitude
@@ -110,7 +116,7 @@ async function loadPrayer(latitude, longitude, label) {
   } catch {
     if (requestId !== prayerRequestId) return;
     const cached = safeRead("noor-last-times", null);
-    if (cached && cached.timings) {
+    if (cached && hasValidPrayerTimings(cached.timings)) {
       timings = cached.timings;
       $("#locationLabel").textContent = "تعذر الاتصال؛ نعرض آخر مواقيت محفوظة بتاريخ " + String(cached.date || "سابق") + ".";
       renderPrayer();
@@ -121,27 +127,37 @@ async function loadPrayer(latitude, longitude, label) {
   }
 }
 function locate() {
+  const intentId = ++locationIntentId;
   if (!navigator.geolocation) {
     $("#locationLabel").textContent = "تعذر تحديد الموقع تلقائياً؛ أدخل مدينتك.";
     return;
   }
   navigator.geolocation.getCurrentPosition(
-    (position) => loadPrayer(position.coords.latitude, position.coords.longitude, "موقعك الحالي"),
-    () => { $("#locationLabel").textContent = "لم يُسمح بالوصول للموقع؛ أدخل مدينتك أدناه."; },
+    (position) => {
+      if (intentId !== locationIntentId) return;
+      loadPrayer(position.coords.latitude, position.coords.longitude, "موقعك الحالي");
+    },
+    () => {
+      if (intentId !== locationIntentId) return;
+      $("#locationLabel").textContent = "لم يُسمح بالوصول للموقع؛ أدخل مدينتك أدناه.";
+    },
     { enableHighAccuracy:false, timeout:10000, maximumAge:3600000 }
   );
 }
 async function citySearch(city) {
+  const intentId = ++locationIntentId;
   $("#locationLabel").textContent = "جارٍ البحث عن المدينة…";
   try {
     const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(city);
     const response = await fetch(url, { headers:{ "Accept-Language":"ar" } });
     if (!response.ok) throw new Error("network");
     const results = await response.json();
+    if (intentId !== locationIntentId) return;
     if (!results.length) throw new Error("not-found");
     const place = results[0];
     await loadPrayer(Number(place.lat), Number(place.lon), place.display_name.split(",").slice(0, 2).join(","));
   } catch {
+    if (intentId !== locationIntentId) return;
     $("#locationLabel").textContent = "لم نعثر على المدينة. اكتب اسم المدينة مع الدولة.";
   }
 }
@@ -161,7 +177,7 @@ if (stored.coords && Number.isFinite(stored.coords.lat) && Number.isFinite(store
   loadPrayer(stored.coords.lat, stored.coords.lon, stored.coords.label || "الموقع المحفوظ");
 } else {
   const cached = safeRead("noor-last-times", null);
-  if (cached && cached.timings) {
+  if (cached && hasValidPrayerTimings(cached.timings)) {
     timings = cached.timings;
     $("#locationLabel").textContent = "آخر موقع محفوظ: " + (cached.label || "—") + " • جارٍ تحديث المواقيت";
     renderPrayer();
