@@ -1,8 +1,12 @@
-const CACHE = "zad-almuslim-pwa-v10";
+const CACHE = "zad-almuslim-pwa-v11";
 const CORE = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./icon.svg", "./icon-maskable.svg"];
+const OPTIONAL = ["./adhan-yasser-aldosari.mp3"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(async (cache) => {
+    await cache.addAll(CORE);
+    await Promise.all(OPTIONAL.map((url) => cache.add(url).catch(() => null)));
+  }).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
