@@ -165,8 +165,10 @@ async function checkPrayerAlerts(){
   if(pendingAdhanKeys.has(sentKey))return;
   try{if(localStorage.getItem(sentKey))return;}catch{$("#adhanStatus").textContent="تعذر التحقق من سجل التنبيهات المحفوظ.";return;}
   pendingAdhanKeys.add(sentKey);
-  try{await playPrayerAlert();try{localStorage.setItem(sentKey,"1");}catch{}}
-  catch{$("#adhanStatus").textContent="تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة الصوت للتحقق من السماح بالتشغيل.";}
+  try{localStorage.setItem(sentKey,"pending");}
+  catch{pendingAdhanKeys.delete(sentKey);$("#adhanStatus").textContent="تعذر حفظ سجل التنبيه لمنع التكرار.";return;}
+  try{await playPrayerAlert();localStorage.setItem(sentKey,"1");}
+  catch{try{localStorage.removeItem(sentKey);}catch{}$("#adhanStatus").textContent="تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة الصوت للتحقق من السماح بالتشغيل.";}
   finally{pendingAdhanKeys.delete(sentKey);}
 }
 $("#adhanEnabled").addEventListener("change",async()=>{
@@ -186,8 +188,8 @@ $("#adhanVolume").addEventListener("input",()=>{
 });
 $("#adhanFile").addEventListener("change",async()=>{
   const file=$("#adhanFile").files&&$("#adhanFile").files[0];if(!file)return;
-  if(!file.type.startsWith("audio/")||file.size<=0||file.size>15*1024*1024){$("#adhanFileStatus").textContent="اختر ملفاً صوتياً صالحاً لا يتجاوز حجمه 15 ميغابايت.";$("#adhanFile").value="";return;}
-  try{await saveAdhanBlob(file);useAdhanBlob(file);$("#adhanFileStatus").textContent="تم حفظ ملف الأذان على هذا الجهاز.";syncAdhanControls();}
+  if((file.type && !file.type.startsWith("audio/"))||file.size<=0||file.size>15*1024*1024){$("#adhanFileStatus").textContent="اختر ملفاً صوتياً صالحاً لا يتجاوز حجمه 15 ميغابايت.";$("#adhanFile").value="";return;}
+  try{await saveAdhanBlob(file);useAdhanBlob(file);adhanUnlocked=false;$("#adhanFileStatus").textContent="تم حفظ ملف الأذان على هذا الجهاز. اضغط تجربة الصوت لتفعيله لهذه الجلسة.";syncAdhanControls();}
   catch{$("#adhanFileStatus").textContent="تعذر حفظ الملف؛ تحقق من مساحة التخزين ودعم المتصفح.";}
 });
 $("#removeAdhanFile").addEventListener("click",async()=>{
@@ -202,6 +204,7 @@ $("#testAdhan").addEventListener("click",async()=>{
 syncAdhanControls();loadSavedAdhan().then(syncAdhanControls);
 
 let prayerScheduleDate = dateKey();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPrayerAlerts(); });
 function startCountdown() {
   const tick = () => {
     if (dateKey() !== prayerScheduleDate) {
