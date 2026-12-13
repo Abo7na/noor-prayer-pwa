@@ -213,19 +213,17 @@ function renderAdhkar() {
   const items = adhkar[currentKind];
   const progress = getProgress();
   const completed = items.reduce((total, item, index) => total + (progress.done[index] ? 1 : 0), 0);
-  const prayerMode = currentKind === "prayer";
-  const activeIndex = prayerMode ? items.findIndex((item, index) => !progress.done[index]) : -1;
-  if (prayerMode) {
-    const finished = activeIndex < 0;
-    $("#adhkarList").innerHTML =
-      '<div class="stage-head"><span>مراحل أذكار الصلاة</span><strong>' + (finished ? items.length : activeIndex + 1) + ' / ' + items.length + '</strong>' +
-      '<div class="stage-track"><span style="width:' + Math.round(completed / items.length * 100) + '%"></span></div>' +
-      '<small>' + completed + ' من ' + items.length + ' مراحل مكتملة</small></div>' +
-      (finished ? '<article class="stage-finished"><strong>أتممت أذكار هذه الصلاة</strong><p>تقبّل الله منك. اختر صلاة أخرى لبدء جلسة جديدة.</p></article>' :
-        renderDhikrCard(activeIndex, items[activeIndex], progress, true));
-  } else {
-    $("#adhkarList").innerHTML = items.map((item, index) => renderDhikrCard(index, item, progress, false)).join("");
-  }
+  const activeIndex = items.findIndex((item, index) => !progress.done[index]);
+  const finished = activeIndex < 0;
+  const groupLabels = { morning:"أذكار الصباح", evening:"أذكار المساء", prayer:"أذكار هذه الصلاة" };
+  const groupLabel = groupLabels[currentKind] || "الأذكار";
+  $("#adhkarList").innerHTML =
+    '<div class="stage-head"><span>' + groupLabel + ' • المراحل</span><strong>' + (finished ? items.length : activeIndex + 1) + ' / ' + items.length + '</strong>' +
+    '<div class="stage-track"><span style="width:' + Math.round(completed / items.length * 100) + '%"></span></div>' +
+    '<small>' + completed + ' من ' + items.length + ' مراحل مكتملة</small></div>' +
+    (finished ? '<article class="stage-finished"><strong>أتممت ' + groupLabel + '</strong><p>تقبّل الله منك. يمكنك اختيار مجموعة أخرى أو إعادة هذه المجموعة عند الحاجة.</p><button class="dhikr-restart" type="button">إعادة المجموعة</button></article>' :
+      renderDhikrCard(activeIndex, items[activeIndex], progress, true));
+
   $$(".dhikr-bead").forEach((button) => button.addEventListener("click", () => {
     const index = Number(button.dataset.i);
     const latest = getProgress();
@@ -242,6 +240,10 @@ function renderAdhkar() {
     if (latest.done[index] || Number(latest.counts[index] || 0) < target) return;
     latest.done[index] = true;
     setProgress(latest);
+    renderAdhkar();
+  }));
+  $$(".dhikr-restart").forEach((button) => button.addEventListener("click", () => {
+    setProgress({ counts:{}, done:{} });
     renderAdhkar();
   }));
 }
