@@ -228,7 +228,6 @@ const adhkar = {
     ["يَا حَيُّ يَا قَيُّومُ، بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.", "مرة واحدة", "النسائي في الكبرى 10405؛ حصن المسلم 88", 1],
     ["سُبْحَانَ اللَّهِ وَبِحَمْدِهِ، عَدَدَ خَلْقِهِ، وَرِضَا نَفْسِهِ، وَزِنَةَ عَرْشِهِ، وَمِدَادَ كَلِمَاتِهِ.", "3 مرات", "صحيح مسلم 2726؛ حصن المسلم 94", 3],
     ["أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.", "100 مرة في اليوم (ذكر عام)", "صحيح مسلم 2702؛ صحيح البخاري 6307", 100],
-    ["اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ.", "10 مرات", "فضل الصلاة على النبي ﷺ؛ صحيح مسلم 408 (أصل الفضل)", 10],
     ["حَسْبِيَ اللَّهُ لَا إِلَهَ إِلَّا هُوَ عَلَيْهِ تَوَكَّلْتُ وَهُوَ رَبُّ الْعَرْشِ الْعَظِيمِ.", "7 مرات", "أبو داود 5081؛ أثر موقوف وفي رفعه خلاف، حصن المسلم 83", 7]
   ],
   evening: [
@@ -276,6 +275,10 @@ const adhkar = {
 };
 
 let prayerSession = "Fajr";
+function adhkarTarget(item, index) {
+  if (currentKind === "prayer" && [7, 8, 9].includes(index) && ["Fajr", "Maghrib"].includes(prayerSession)) return 3;
+  return item[3] || 1;
+}
 const sessionSelect = $("#prayerSession");
 sessionSelect.addEventListener("change", () => { prayerSession = sessionSelect.value; renderAdhkar(); });
 function adhkarSessionKey() {
@@ -286,7 +289,7 @@ function getProgress() {
   if (raw && raw.version === 2 && raw.counts && typeof raw.counts === "object" && raw.done && typeof raw.done === "object") {
     const normalized = { version:2, counts:{}, done:{} };
     adhkar[currentKind].forEach((item, index) => {
-      const target = item[3] || 1;
+      const target = adhkarTarget(item, index);
       const value = Number(raw.counts[index]);
       let count = Math.max(0, Math.min(target, Number.isFinite(value) ? Math.floor(value) : 0));
       if (Boolean(raw.done[index])) {
@@ -325,7 +328,7 @@ function setProgress(progress) {
   localStorage.setItem(adhkarSessionKey(), JSON.stringify({ version:2, counts:progress.counts || {}, done:progress.done || {} }));
 }
 function renderDhikrCard(index, item, progress, stage) {
-  const target = item[3] || 1;
+  const target = adhkarTarget(item, index);
   const count = Math.min(Number(progress.counts[index] || 0), target);
   const done = Boolean(progress.done[index]);
   const reached = count >= target;
@@ -358,7 +361,7 @@ function renderAdhkar() {
   $$(".dhikr-bead").forEach((button) => button.addEventListener("click", () => {
     const index = Number(button.dataset.i);
     const latest = getProgress();
-    const target = items[index][3] || 1;
+    const target = adhkarTarget(items[index], index);
     if (latest.done[index] || Number(latest.counts[index] || 0) >= target) return;
     latest.counts[index] = Math.min(target, Number(latest.counts[index] || 0) + 1);
     setProgress(latest);
@@ -367,7 +370,7 @@ function renderAdhkar() {
   $$(".dhikr-complete").forEach((button) => button.addEventListener("click", () => {
     const index = Number(button.dataset.complete);
     const latest = getProgress();
-    const target = items[index][3] || 1;
+    const target = adhkarTarget(items[index], index);
     if (latest.done[index] || Number(latest.counts[index] || 0) < target) return;
     latest.done[index] = true;
     setProgress(latest);
