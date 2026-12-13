@@ -221,14 +221,15 @@ async function checkPrayerAlerts(){
   catch{try{localStorage.removeItem(sentKey);}catch{}$("#adhanStatus").textContent="تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة الصوت للتحقق من السماح بالتشغيل.";}
   finally{pendingAdhanKeys.delete(sentKey);}
 }
-$("#adhanEnabled").addEventListener("change",async()=>{
+$("#adhanEnabled").addEventListener("change",()=>{
   adhanSettings.enabled=$("#adhanEnabled").checked;
   if(adhanSettings.enabled){
-    try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass&&!storedAdhanBlob&&!defaultAdhanAudio)throw Error("unsupported");
-      if(AudioContextClass&&!adhanAudioContext)adhanAudioContext=new AudioContextClass();if(adhanAudioContext)await adhanAudioContext.resume();
-      adhanUnlocked=false;$("#adhanStatus").textContent="تم تفعيل الإعداد. اضغط تجربة الصوت مرة واحدة للسماح بالتشغيل في هذه الجلسة.";
-    }catch{adhanSettings.enabled=false;adhanUnlocked=false;$("#adhanStatus").textContent="تعذر تفعيل الصوت في هذا المتصفح.";}
-  }else{adhanUnlocked=false;$("#adhanStatus").textContent="التنبيه الصوتي متوقف.";}
+    adhanUnlocked=false;
+    $("#adhanStatus").textContent="تم التفعيل. اضغط تجربة الأذان مرة واحدة للسماح بالتشغيل في هذه الجلسة.";
+  }else{
+    adhanUnlocked=false;
+    $("#adhanStatus").textContent="التنبيه الصوتي متوقف.";
+  }
   persistAdhanSettings();syncAdhanControls();
 });
 $("[data-adhan-prayer]").forEach(input=>input.addEventListener("change",()=>{adhanSettings.prayers[input.dataset.adhanPrayer]=input.checked;persistAdhanSettings();}));
