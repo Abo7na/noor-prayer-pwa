@@ -92,7 +92,7 @@ let adhanSettings = (() => {
   return { enabled:Boolean(saved && saved.enabled), volume:Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : adhanDefaults.volume,
     prayers:Object.fromEntries(Object.keys(adhanDefaults.prayers).map((key) => [key, typeof prayers[key] === "boolean" ? prayers[key] : true])) };
 })();
-const DEFAULT_ADHAN_URL = "https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg";
+const DEFAULT_ADHAN_URL = "./adhan-yasser-aldosari.mp3";
 let adhanAudioContext = null, adhanUnlocked = false, storedAdhanBlob = null, storedAdhanUrl = null, customAdhanAudio = null;
 let defaultAdhanBlob = null, defaultAdhanUrl = null;
 let defaultAdhanAudio = new Audio(DEFAULT_ADHAN_URL);
@@ -125,14 +125,14 @@ async function readAdhanBlob() {
 async function readDefaultAdhanBlob() {
   const db=await openAdhanDatabase();
   try {
-    return await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readonly"); const req=tx.objectStore("audio").get("default-adhan");
+    return await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readonly"); const req=tx.objectStore("audio").get("default-adhan-yasser-v1");
       req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>reject(req.error||new Error("database-read-failed")); });
   } finally { db.close(); }
 }
 async function saveDefaultAdhanBlob(blob) {
   const db=await openAdhanDatabase();
   try {
-    await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").put(blob,"default-adhan");
+    await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").put(blob,"default-adhan-yasser-v1"); tx.objectStore("audio").delete("default-adhan");
       tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("database-write-failed")); tx.onabort=()=>reject(tx.error||new Error("database-write-aborted")); });
   } finally { db.close(); }
 }
@@ -154,14 +154,14 @@ function loadDefaultAdhan() {
         const timeout = window.setTimeout(() => controller.abort(), 15000);
         let response;
         try {
-          response=await fetch(DEFAULT_ADHAN_URL,{mode:"cors",cache:"force-cache",signal:controller.signal});
+          response=await fetch(DEFAULT_ADHAN_URL,{cache:"force-cache",signal:controller.signal});
         } finally {
           window.clearTimeout(timeout);
         }
         if(!response.ok || response.type==="opaque") throw new Error("default-adhan-download-failed");
         const downloaded=await response.blob();
         if(downloaded.size<=0 || downloaded.size>5*1024*1024) throw new Error("default-adhan-invalid-size");
-        blob=new Blob([downloaded],{type:"audio/ogg"});
+        blob=new Blob([downloaded],{type:"audio/mpeg"});
         await saveDefaultAdhanBlob(blob);
       }
       useDefaultAdhanBlob(blob);
