@@ -149,6 +149,7 @@ async function loadPrayer(latitude, longitude, label) {
 }
 function locate() {
   const intentId = ++locationIntentId;
+  ++prayerRequestId; // Invalidate any in-flight timings request while a newer location is being resolved.
   if (!navigator.geolocation) {
     $("#locationLabel").textContent = "تعذر تحديد الموقع تلقائياً؛ أدخل مدينتك.";
     return;
@@ -167,6 +168,7 @@ function locate() {
 }
 async function citySearch(city) {
   const intentId = ++locationIntentId;
+  ++prayerRequestId; // A previous location must not win while this city search is pending.
   $("#locationLabel").textContent = "جارٍ البحث عن المدينة…";
   try {
     const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=" + encodeURIComponent(city);
