@@ -39,7 +39,11 @@ $$(".tab").forEach((button) => button.addEventListener("click", () => {
   $("#" + button.dataset.tab).classList.add("active");
 }));
 
-function cleanTime(value) { return (value || "—").split(" ")[0]; }
+function cleanTime(value) {
+  const candidate = String(value || "").trim().split(/\\s+/)[0];
+  const match = candidate.match(/^([01]?\\d|2[0-3]):([0-5]\\d)$/);
+  return match ? match[1].padStart(2, "0") + ":" + match[2] : "—";
+}
 function renderPrayer() {
   if (!timings) return;
   const order = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"];
