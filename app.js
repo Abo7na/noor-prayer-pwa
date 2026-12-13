@@ -89,131 +89,117 @@ let adhanSettings = (() => {
   const saved = safeRead("zad-adhan-settings", {});
   const prayers = saved && saved.prayers && typeof saved.prayers === "object" ? saved.prayers : {};
   const volume = Number(saved && saved.volume);
-  return {
-    enabled:Boolean(saved && saved.enabled),
-    volume:Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : adhanDefaults.volume,
-    prayers:Object.fromEntries(Object.keys(adhanDefaults.prayers).map((key) => [key, typeof prayers[key] === "boolean" ? prayers[key] : true]))
-  };
+  return { enabled:Boolean(saved && saved.enabled), volume:Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : adhanDefaults.volume,
+    prayers:Object.fromEntries(Object.keys(adhanDefaults.prayers).map((key) => [key, typeof prayers[key] === "boolean" ? prayers[key] : true])) };
 })();
-let adhanAudioContext = null;
-let adhanUnlocked = false;
-let lastAdhanCheckMinute = "";
-function persistAdhanSettings() {
-  localStorage.setItem("zad-adhan-settings", JSON.stringify(adhanSettings));
-}
-function syncAdhanControls() {
-  $("#adhanEnabled").checked = adhanSettings.enabled;
-  $("#adhanVolume").value = String(adhanSettings.volume);
-  $("[data-adhan-prayer]").forEach((input) => {
-    input.checked = adhanSettings.prayers[input.dataset.adhanPrayer] !== false;
-    input.disabled = !adhanSettings.enabled;
+let adhanAudioContext = null, adhanUnlocked = false, storedAdhanBlob = null, storedAdhanUrl = null, customAdhanAudio = null;
+const pendingAdhanKeys = new Set();
+function openAdhanDatabase() {
+  return new Promise((resolve,reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("storage-unavailable"));
+    const request=indexedDB.open("zad-almuslim-media",1);
+    request.onupgradeneeded=()=>{ if(!request.result.objectStoreNames.contains("audio")) request.result.createObjectStore("audio"); };
+    request.onsuccess=()=>resolve(request.result); request.onerror=()=>reject(request.error||new Error("database-open-failed"));
   });
-  $("#adhanVolume").disabled = !adhanSettings.enabled;
 }
-function playPrayerAlert() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) throw new Error("audio-unavailable");
-  if (!adhanAudioContext) adhanAudioContext = new AudioContextClass();
-  const context = adhanAudioContext;
-  const start = () => {
-    const now = context.currentTime;
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(Math.max(0.001, adhanSettings.volume * 0.16), now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
-    gain.connect(context.destination);
-    const oscillator = context.createOscillator();
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(660, now);
-    oscillator.frequency.setValueAtTime(880, now + 0.22);
-    oscillator.frequency.setValueAtTime(660, now + 0.48);
-    oscillator.connect(gain);
-    oscillator.start(now);
-    oscillator.stop(now + 1.2);
-  };
-  if (context.state === "suspended") return context.resume().then(start);
-  start();
+async function saveAdhanBlob(blob) {
+  const db=await openAdhanDatabase();
+  await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").put(blob,"custom-adhan");
+    tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("database-write-failed")); tx.onabort=()=>reject(tx.error||new Error("database-write-aborted")); });
+  db.close();
 }
-function checkPrayerAlerts() {
-  if (!adhanSettings.enabled || !adhanUnlocked || !timings) return;
-  const now = new Date();
-  const minuteKey = dateKey() + "-" + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-  if (minuteKey === lastAdhanCheckMinute) return;
-  lastAdhanCheckMinute = minuteKey;
-  const eligible = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].find((key) => {
-    if (!adhanSettings.prayers[key]) return false;
-    const time = cleanTime(timings[key]);
-    if (time === "—") return false;
-    const [hour, minute] = time.split(":").map(Number);
-    const prayerDate = new Date(now);
-    prayerDate.setHours(hour, minute, 0, 0);
-    const delta = now.getTime() - prayerDate.getTime();
-    return delta >= 0 && delta < 45000;
+async function readAdhanBlob() {
+  const db=await openAdhanDatabase();
+  const blob=await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readonly"); const req=tx.objectStore("audio").get("custom-adhan");
+    req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>reject(req.error||new Error("database-read-failed")); });
+  db.close(); return blob;
+}
+async function deleteAdhanBlob() {
+  const db=await openAdhanDatabase();
+  await new Promise((resolve,reject)=>{ const tx=db.transaction("audio","readwrite"); tx.objectStore("audio").delete("custom-adhan");
+    tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error||new Error("database-delete-failed")); tx.onabort=()=>reject(tx.error||new Error("database-delete-aborted")); });
+  db.close();
+}
+function useAdhanBlob(blob) {
+  if(storedAdhanUrl) URL.revokeObjectURL(storedAdhanUrl);
+  storedAdhanBlob=blob; storedAdhanUrl=blob?URL.createObjectURL(blob):null;
+  customAdhanAudio=storedAdhanUrl?new Audio(storedAdhanUrl):null;
+  if(customAdhanAudio){customAdhanAudio.preload="auto";customAdhanAudio.volume=adhanSettings.volume;}
+}
+async function loadSavedAdhan() {
+  try {
+    const blob=await readAdhanBlob();
+    if(blob instanceof Blob && blob.size>0 && blob.size<=15*1024*1024 && blob.type.startsWith("audio/")){
+      useAdhanBlob(blob); $("#adhanFileStatus").textContent="يوجد ملف أذان محفوظ على هذا الجهاز.";
+    } else $("#adhanFileStatus").textContent="لم يُحفظ ملف أذان بعد؛ سيُستخدم التنبيه القصير.";
+  } catch { $("#adhanFileStatus").textContent="تعذر الوصول إلى التخزين المحلي للصوت في هذا المتصفح."; }
+}
+function persistAdhanSettings(){try{localStorage.setItem("zad-adhan-settings",JSON.stringify(adhanSettings));}catch{$("#adhanStatus").textContent="تعذر حفظ الإعدادات؛ قد تكون مساحة التخزين ممتلئة.";}}
+function syncAdhanControls(){
+  $("#adhanEnabled").checked=adhanSettings.enabled; $("#adhanVolume").value=String(adhanSettings.volume);
+  $("[data-adhan-prayer]").forEach(input=>{input.checked=adhanSettings.prayers[input.dataset.adhanPrayer]!==false;input.disabled=!adhanSettings.enabled;});
+  $("#adhanVolume").disabled=!adhanSettings.enabled; $("#adhanFile").disabled=!adhanSettings.enabled;
+  $("#removeAdhanFile").disabled=!adhanSettings.enabled||!storedAdhanBlob;
+}
+async function playPrayerAlert(){
+  if(storedAdhanBlob&&customAdhanAudio){customAdhanAudio.pause();customAdhanAudio.currentTime=0;customAdhanAudio.volume=adhanSettings.volume;await customAdhanAudio.play();return;}
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass) throw new Error("audio-unavailable");
+  if(!adhanAudioContext) adhanAudioContext=new AudioContextClass();
+  const context=adhanAudioContext; if(context.state==="suspended") await context.resume();
+  const now=context.currentTime,gain=context.createGain(),oscillator=context.createOscillator();
+  gain.gain.setValueAtTime(Math.max(0.001,adhanSettings.volume*0.16),now);gain.gain.exponentialRampToValueAtTime(0.001,now+1.15);gain.connect(context.destination);
+  oscillator.type="sine";oscillator.frequency.setValueAtTime(660,now);oscillator.frequency.setValueAtTime(880,now+0.22);oscillator.frequency.setValueAtTime(660,now+0.48);
+  oscillator.connect(gain);oscillator.start(now);oscillator.stop(now+1.2);
+}
+async function checkPrayerAlerts(){
+  if(!adhanSettings.enabled||!adhanUnlocked||!timings)return;
+  const now=new Date();
+  const eligible=["Fajr","Dhuhr","Asr","Maghrib","Isha"].find(key=>{
+    if(!adhanSettings.prayers[key])return false;const time=cleanTime(timings[key]);if(time==="—")return false;
+    const [hour,minute]=time.split(":").map(Number),prayerDate=new Date(now);prayerDate.setHours(hour,minute,0,0);
+    const delta=now.getTime()-prayerDate.getTime();return delta>=0&&delta<45000;
   });
-  if (!eligible) return;
-  const sentKey = "zad-adhan-played-" + dateKey() + "-" + eligible;
-  if (localStorage.getItem(sentKey)) return;
-  localStorage.setItem(sentKey, "1");
-  try {
-    const result = playPrayerAlert();
-    if (result && typeof result.then === "function") result.then(() => {
-      localStorage.setItem(sentKey, "1");
-    }).catch(() => {
-      localStorage.removeItem(sentKey);
-      $("#adhanStatus").textContent = "تعذر تشغيل الصوت؛ اضغط تجربة التنبيه لفتح الصوت بعد تحديث التطبيق.";
-    });
-    else localStorage.setItem(sentKey, "1");
-  } catch {
-    localStorage.removeItem(sentKey);
-    $("#adhanStatus").textContent = "هذا المتصفح لا يدعم الصوت المطلوب.";
-  }
+  if(!eligible)return;
+  const sentKey="zad-adhan-played-"+dateKey()+"-"+eligible;
+  if(pendingAdhanKeys.has(sentKey))return;
+  try{if(localStorage.getItem(sentKey))return;}catch{$("#adhanStatus").textContent="تعذر التحقق من سجل التنبيهات المحفوظ.";return;}
+  pendingAdhanKeys.add(sentKey);
+  try{await playPrayerAlert();try{localStorage.setItem(sentKey,"1");}catch{}}
+  catch{$("#adhanStatus").textContent="تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة الصوت للتحقق من السماح بالتشغيل.";}
+  finally{pendingAdhanKeys.delete(sentKey);}
 }
-$("#adhanEnabled").addEventListener("change", async () => {
-  adhanSettings.enabled = $("#adhanEnabled").checked;
-  if (adhanSettings.enabled) {
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw new Error("unsupported");
-      if (!adhanAudioContext) adhanAudioContext = new AudioContextClass();
-      await adhanAudioContext.resume();
-      adhanUnlocked = true;
-      $("#adhanStatus").textContent = "تم تفعيل التنبيه. جرّبه للتأكد من الصوت.";
-    } catch {
-      adhanSettings.enabled = false;
-      adhanUnlocked = false;
-      $("#adhanStatus").textContent = "تعذر تفعيل الصوت في هذا المتصفح.";
-    }
-  } else {
-    adhanUnlocked = false;
-    $("#adhanStatus").textContent = "التنبيه الصوتي متوقف.";
-  }
-  persistAdhanSettings();
-  syncAdhanControls();
+$("#adhanEnabled").addEventListener("change",async()=>{
+  adhanSettings.enabled=$("#adhanEnabled").checked;
+  if(adhanSettings.enabled){
+    try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass&&!storedAdhanBlob)throw Error("unsupported");
+      if(AudioContextClass&&!adhanAudioContext)adhanAudioContext=new AudioContextClass();if(adhanAudioContext)await adhanAudioContext.resume();
+      adhanUnlocked=false;$("#adhanStatus").textContent="تم تفعيل الإعداد. اضغط تجربة الصوت مرة واحدة للسماح بالتشغيل في هذه الجلسة.";
+    }catch{adhanSettings.enabled=false;adhanUnlocked=false;$("#adhanStatus").textContent="تعذر تفعيل الصوت في هذا المتصفح.";}
+  }else{adhanUnlocked=false;$("#adhanStatus").textContent="التنبيه الصوتي متوقف.";}
+  persistAdhanSettings();syncAdhanControls();
 });
-$("[data-adhan-prayer]").forEach((input) => input.addEventListener("change", () => {
-  adhanSettings.prayers[input.dataset.adhanPrayer] = input.checked;
-  persistAdhanSettings();
-}));
-$("#adhanVolume").addEventListener("input", () => {
-  const value = Number($("#adhanVolume").value);
-  adhanSettings.volume = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : adhanDefaults.volume;
-  persistAdhanSettings();
+$("[data-adhan-prayer]").forEach(input=>input.addEventListener("change",()=>{adhanSettings.prayers[input.dataset.adhanPrayer]=input.checked;persistAdhanSettings();}));
+$("#adhanVolume").addEventListener("input",()=>{
+  const value=Number($("#adhanVolume").value);adhanSettings.volume=Number.isFinite(value)?Math.max(0,Math.min(1,value)):adhanDefaults.volume;
+  if(customAdhanAudio)customAdhanAudio.volume=adhanSettings.volume;persistAdhanSettings();
 });
-$("#testAdhan").addEventListener("click", async () => {
-  try {
-    if (!adhanAudioContext) {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) throw new Error("unsupported");
-      adhanAudioContext = new AudioContextClass();
-    }
-    await adhanAudioContext.resume();
-    adhanUnlocked = true;
-    await playPrayerAlert();
-    $("#adhanStatus").textContent = "هذا تنبيه تجريبي قصير، وليس أذاناً كاملاً.";
-  } catch {
-    $("#adhanStatus").textContent = "تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";
-  }
+$("#adhanFile").addEventListener("change",async()=>{
+  const file=$("#adhanFile").files&&$("#adhanFile").files[0];if(!file)return;
+  if(!file.type.startsWith("audio/")||file.size<=0||file.size>15*1024*1024){$("#adhanFileStatus").textContent="اختر ملفاً صوتياً صالحاً لا يتجاوز حجمه 15 ميغابايت.";$("#adhanFile").value="";return;}
+  try{await saveAdhanBlob(file);useAdhanBlob(file);$("#adhanFileStatus").textContent="تم حفظ ملف الأذان على هذا الجهاز.";syncAdhanControls();}
+  catch{$("#adhanFileStatus").textContent="تعذر حفظ الملف؛ تحقق من مساحة التخزين ودعم المتصفح.";}
 });
-syncAdhanControls();
+$("#removeAdhanFile").addEventListener("click",async()=>{
+  try{await deleteAdhanBlob();useAdhanBlob(null);$("#adhanFile").value="";$("#adhanFileStatus").textContent="أزيل ملف الأذان؛ سيُستخدم التنبيه القصير.";syncAdhanControls();}
+  catch{$("#adhanFileStatus").textContent="تعذر إزالة الملف المحفوظ.";}
+});
+$("#testAdhan").addEventListener("click",async()=>{
+  try{if(!storedAdhanBlob){const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)throw Error("unsupported");if(!adhanAudioContext)adhanAudioContext=new AudioContextClass();await adhanAudioContext.resume();}
+    await playPrayerAlert();adhanUnlocked=true;$("#adhanStatus").textContent=storedAdhanBlob?"يعمل ملف الأذان الذي اخترته.":"هذه نغمة تنبيه قصيرة وليست أذاناً كاملاً. يمكنك اختيار ملف أذان من جهازك.";
+  }catch{$("#adhanStatus").textContent="تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";}
+});
+syncAdhanControls();loadSavedAdhan().then(syncAdhanControls);
 
 let prayerScheduleDate = dateKey();
 function startCountdown() {
