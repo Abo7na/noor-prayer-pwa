@@ -263,7 +263,7 @@ async function checkPrayerAlerts(){
     return delta >= 0 && delta < 45000;
   });
   if(!eligible)return;
-  const sentKey="zad-adhan-played-"+dateKey()+"-"+eligible;
+  const sentKey="zad-adhan-played-"+prayerDateKey()+"-"+eligible;
   if(pendingAdhanKeys.has(sentKey))return;
   try{if(localStorage.getItem(sentKey))return;}catch{$("#adhanStatus").textContent="تعذر التحقق من سجل التنبيهات المحفوظ.";return;}
   pendingAdhanKeys.add(sentKey);
