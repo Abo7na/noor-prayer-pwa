@@ -83,7 +83,128 @@ function isMatchingPrayerCache(cached, latitude, longitude) {
     hasValidPrayerTimings(cached.timings)
   );
 }
-function startCountdown() {
+
+const adhanDefaults = { enabled:false, volume:0.6, prayers:{ Fajr:true, Dhuhr:true, Asr:true, Maghrib:true, Isha:true } };
+let adhanSettings = (() => {
+  const saved = safeRead("zad-adhan-settings", {});
+  const prayers = saved && saved.prayers && typeof saved.prayers === "object" ? saved.prayers : {};
+  const volume = Number(saved && saved.volume);
+  return {
+    enabled:Boolean(saved && saved.enabled),
+    volume:Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : adhanDefaults.volume,
+    prayers:Object.fromEntries(Object.keys(adhanDefaults.prayers).map((key) => [key, typeof prayers[key] === "boolean" ? prayers[key] : true]))
+  };
+})();
+let adhanAudioContext = null;
+let lastAdhanCheckMinute = "";
+function persistAdhanSettings() {
+  localStorage.setItem("zad-adhan-settings", JSON.stringify(adhanSettings));
+}
+function syncAdhanControls() {
+  $("#adhanEnabled").checked = adhanSettings.enabled;
+  $("#adhanVolume").value = String(adhanSettings.volume);
+  $("[data-adhan-prayer]").forEach((input) => {
+    input.checked = adhanSettings.prayers[input.dataset.adhanPrayer] !== false;
+    input.disabled = !adhanSettings.enabled;
+  });
+  $("#adhanVolume").disabled = !adhanSettings.enabled;
+}
+function playPrayerAlert() {
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) throw new Error("audio-unavailable");
+  if (!adhanAudioContext) adhanAudioContext = new AudioContextClass();
+  const context = adhanAudioContext;
+  const start = () => {
+    const now = context.currentTime;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(Math.max(0.001, adhanSettings.volume * 0.16), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+    gain.connect(context.destination);
+    const oscillator = context.createOscillator();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(660, now);
+    oscillator.frequency.setValueAtTime(880, now + 0.22);
+    oscillator.frequency.setValueAtTime(660, now + 0.48);
+    oscillator.connect(gain);
+    oscillator.start(now);
+    oscillator.stop(now + 1.2);
+  };
+  if (context.state === "suspended") return context.resume().then(start);
+  start();
+}
+function checkPrayerAlerts() {
+  if (!adhanSettings.enabled || !timings) return;
+  const now = new Date();
+  const minuteKey = dateKey() + "-" + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  if (minuteKey === lastAdhanCheckMinute) return;
+  lastAdhanCheckMinute = minuteKey;
+  const eligible = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"].find((key) => {
+    if (!adhanSettings.prayers[key]) return false;
+    const time = cleanTime(timings[key]);
+    if (time === "—") return false;
+    const [hour, minute] = time.split(":").map(Number);
+    const prayerDate = new Date(now);
+    prayerDate.setHours(hour, minute, 0, 0);
+    const delta = now.getTime() - prayerDate.getTime();
+    return delta >= 0 && delta < 45000;
+  });
+  if (!eligible) return;
+  const sentKey = "zad-adhan-played-" + dateKey() + "-" + eligible;
+  if (localStorage.getItem(sentKey)) return;
+  localStorage.setItem(sentKey, "1");
+  try {
+    const result = playPrayerAlert();
+    if (result && typeof result.catch === "function") result.catch(() => {
+      $("#adhanStatus").textContent = "تعذر تشغيل الصوت؛ افتح التطبيق واضغط تجربة التنبيه.";
+    });
+  } catch {
+    $("#adhanStatus").textContent = "هذا المتصفح لا يدعم الصوت المطلوب.";
+  }
+}
+$("#adhanEnabled").addEventListener("change", async () => {
+  adhanSettings.enabled = $("#adhanEnabled").checked;
+  if (adhanSettings.enabled) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error("unsupported");
+      if (!adhanAudioContext) adhanAudioContext = new AudioContextClass();
+      await adhanAudioContext.resume();
+      $("#adhanStatus").textContent = "تم تفعيل التنبيه. جرّبه للتأكد من الصوت.";
+    } catch {
+      adhanSettings.enabled = false;
+      $("#adhanStatus").textContent = "تعذر تفعيل الصوت في هذا المتصفح.";
+    }
+  } else {
+    $("#adhanStatus").textContent = "التنبيه الصوتي متوقف.";
+  }
+  persistAdhanSettings();
+  syncAdhanControls();
+});
+$("[data-adhan-prayer]").forEach((input) => input.addEventListener("change", () => {
+  adhanSettings.prayers[input.dataset.adhanPrayer] = input.checked;
+  persistAdhanSettings();
+}));
+$("#adhanVolume").addEventListener("input", () => {
+  const value = Number($("#adhanVolume").value);
+  adhanSettings.volume = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : adhanDefaults.volume;
+  persistAdhanSettings();
+});
+$("#testAdhan").addEventListener("click", async () => {
+  try {
+    if (!adhanAudioContext) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) throw new Error("unsupported");
+      adhanAudioContext = new AudioContextClass();
+    }
+    await adhanAudioContext.resume();
+    playPrayerAlert();
+    $("#adhanStatus").textContent = "هذا تنبيه تجريبي قصير، وليس أذاناً كاملاً.";
+  } catch {
+    $("#adhanStatus").textContent = "تعذر تشغيل الصوت. تحقق من إعدادات صوت الجهاز والمتصفح.";
+  }
+});
+syncAdhanControls();
+\nfunction startCountdown() {
   const tick = () => {
     const next = nextPrayer();
     if (!next) return;
@@ -94,7 +215,8 @@ function startCountdown() {
     const minutes = Math.floor((remaining % 3600000) / 60000);
     const seconds = Math.floor((remaining % 60000) / 1000);
     $("#countdown").textContent = [hours, minutes, seconds].map((n) => String(n).padStart(2, "0")).join(":");
-    $$(".prayer-item").forEach((item) => item.classList.toggle("next", item.dataset.key === next.key));
+    $(".prayer-item").forEach((item) => item.classList.toggle("next", item.dataset.key === next.key));
+    checkPrayerAlerts();
   };
   tick();
   clearInterval(window.zadPrayerTimer);
@@ -454,6 +576,9 @@ async function checkReminders() {
   }
 }
 window.setInterval(checkReminders, 20000);
+window.setInterval(checkPrayerAlerts, 10000);
+window.addEventListener("focus", checkPrayerAlerts);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPrayerAlerts(); });
 checkReminders();
 
 window.addEventListener("beforeinstallprompt", (event) => {
