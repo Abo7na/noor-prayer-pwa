@@ -17,6 +17,8 @@ This checklist separates source/build checks from real-device acceptance. Do not
 - [ ] Manual city search works when location permission is denied.
 - [ ] Changing calculation method refreshes the schedule.
 - [ ] Changing Asr school refreshes the schedule.
+- [ ] Selecting a city in a different time zone from the phone keeps countdowns and adhan alerts aligned with the selected city's time zone.
+- [ ] Prayer date rollover and daylight-saving transitions are checked for the selected city.
 - [ ] The next-prayer label and countdown match the displayed schedule.
 - [ ] Refresh and a new city search do not allow an older request to overwrite the latest selection.
 - [ ] With network disabled, only a same-day cache matching coordinates and calculation settings is shown.
