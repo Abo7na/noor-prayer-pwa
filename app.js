@@ -204,7 +204,8 @@ $("#testAdhan").addEventListener("click", async () => {
   }
 });
 syncAdhanControls();
-\nlet prayerScheduleDate = dateKey();
+
+let prayerScheduleDate = dateKey();
 function startCountdown() {
   const tick = () => {
     if (dateKey() !== prayerScheduleDate) {
