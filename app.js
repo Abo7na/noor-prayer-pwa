@@ -98,8 +98,7 @@ async function loadPrayer(latitude, longitude, label) {
     const cached = safeRead("noor-last-times", null);
     if (cached && cached.timings) {
       timings = cached.timings;
-      $("#prayerList").innerHTML = '<p class="hint stale-note">تعذر الاتصال؛ هذه آخر مواقيت محفوظة بتاريخ ' +
-        String(cached.date || "سابق") + '. اتصل بالإنترنت للتحديث.</p>';
+      $("#locationLabel").textContent = "تعذر الاتصال؛ نعرض آخر مواقيت محفوظة بتاريخ " + String(cached.date || "سابق") + ".";
       renderPrayer();
       startCountdown();
     } else {
