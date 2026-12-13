@@ -1,6 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="112" fill="#123c35"/>
-<path d="M320 83c-95 20-153 120-129 215 24 96 124 153 220 129-42 37-99 54-158 39C140 440 72 337 98 224S221 40 334 66c-5 6-9 11-14 17z" fill="#d8b56d"/>
-<circle cx="357" cy="145" r="13" fill="#d8b56d"/>
-<path d="M256 175v162M175 256h162" stroke="#f6f5ef" stroke-width="13" stroke-linecap="round" opacity=".82"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">شعار زاد المسلم</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b5b4b"/>
+      <stop offset="1" stop-color="#0b302b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#f2d99a"/>
+      <stop offset="1" stop-color="#c69a4d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="228" r="151" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="2"/>
+  <path d="M346 91c-28-17-63-25-99-20 65 15 108 78 96 145-12 68-76 112-144 100 19 17 45 27 73 27 77 0 139-62 139-139 0-48-25-91-65-113z" fill="url(#gold)"/>
+  <path d="M110 354h292v24H110z" fill="url(#gold)"/>
+  <path d="M145 354v-82h30v82M337 354v-82h30v82" fill="#f6f2e7"/>
+  <path d="M177 354v-86c0-44 35-80 79-80s79 36 79 80v86z" fill="#f6f2e7"/>
+  <path d="M203 268c0-29 24-53 53-53s53 24 53 53v86H203z" fill="#1b5b4b"/>
+  <path d="M243 203v-22h26v22" fill="url(#gold)"/>
+  <path d="M256 158l-12 20h24z" fill="url(#gold)"/>
+  <path d="M122 272v-51h18v51M372 272v-51h18v51" fill="url(#gold)"/>
+  <path d="M119 221l12-21 12 21M369 221l12-21 12 21" fill="url(#gold)"/>
+  <path d="M225 354v-37c0-17 14-31 31-31s31 14 31 31v37" fill="url(#gold)"/>
+  <path d="M256 298v56" stroke="#0b302b" stroke-width="5"/>
+  <path d="M156 397h200" stroke="#f2d99a" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  <circle cx="391" cy="137" r="6" fill="#f2d99a"/>
 </svg>
