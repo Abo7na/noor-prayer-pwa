@@ -62,7 +62,7 @@ main{width:min(100%,760px);margin:auto;padding:18px 16px 35px}
 .adhkar-tabs button.active{background:var(--green);color:#fff;border-color:var(--green)}
 .adhkar-list{display:grid;gap:10px;margin-top:10px}
 .dhikr{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
-.dhikr p{font-family:"Amiri","Traditional Arabic",serif;font-size:21px;line-height:2;margin:0 0 9px}
+.dhikr p{font-family:"Amiri","Traditional Arabic",serif;font-size:21px;line-height:2;margin:0 0 9px}.dhikr p{white-space:pre-line}
 .dhikr .source{font-size:10px;color:#89948e}
 .dhikr-counter{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:15px}
 .dhikr-count{min-width:100px}
