@@ -245,7 +245,21 @@ function adhkarSessionKey() {
 }
 function getProgress() {
   const raw = safeRead(adhkarSessionKey(), {});
-  if (raw && raw.version === 2 && raw.counts && raw.done) return raw;
+  if (raw && raw.version === 2 && raw.counts && typeof raw.counts === "object" && raw.done && typeof raw.done === "object") {
+    const normalized = { version:2, counts:{}, done:{} };
+    adhkar[currentKind].forEach((item, index) => {
+      const target = item[3] || 1;
+      const value = Number(raw.counts[index]);
+      let count = Math.max(0, Math.min(target, Number.isFinite(value) ? Math.floor(value) : 0));
+      if (Boolean(raw.done[index])) {
+        count = target;
+        normalized.done[index] = true;
+      }
+      normalized.counts[index] = count;
+    });
+    if (JSON.stringify(normalized) !== JSON.stringify(raw)) setProgress(normalized);
+    return normalized;
+  }
 
   const sourceCounts = raw && raw.counts && typeof raw.counts === "object" ? raw.counts : (raw || {});
   const sourceDone = raw && raw.done && typeof raw.done === "object" ? raw.done : {};
